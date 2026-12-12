@@ -12,6 +12,9 @@
     "ios": {
       "bundleIdentifier": "com.kalai.personaltracker",
       "supportsTablet": true
-    }
+    },
+    "plugins": [
+      "expo-asset"
+    ]
   }
 }

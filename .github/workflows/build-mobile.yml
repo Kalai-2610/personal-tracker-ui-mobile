@@ -105,3 +105,35 @@ jobs:
         with:
           name: personal-tracker-ios-unsigned
           path: PersonalTracker-iOS-unsigned.zip
+
+  publish-release:
+    name: Publish Public GitHub Release
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: personal-tracker-android-apk
+          path: release-assets
+
+      - name: Download iOS Unsigned App
+        uses: actions/download-artifact@v4
+        with:
+          name: personal-tracker-ios-unsigned
+          path: release-assets
+
+      - name: Rename Android APK
+        run: mv release-assets/app-debug.apk release-assets/PersonalTracker-Android.apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Personal Tracker Build #${{ github.run_number }}
+          make_latest: true
+          files: |
+            release-assets/PersonalTracker-Android.apk
+            release-assets/PersonalTracker-iOS-unsigned.zip

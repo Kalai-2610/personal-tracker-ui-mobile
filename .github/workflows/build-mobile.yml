@@ -67,10 +67,16 @@ jobs:
       - name: Generate native iOS project
         run: npx expo prebuild --platform ios --no-install
 
-      - name: Install CocoaPods
+      - name: Install CocoaPods & patch fmt consteval for Xcode 26+
         run: |
           cd ios
           pod install
+          if [ -f "Pods/fmt/include/fmt/base.h" ]; then
+            sed -i '' 's/#[[:space:]]*define FMT_USE_CONSTEVAL 1/#  define FMT_USE_CONSTEVAL 0/g' Pods/fmt/include/fmt/base.h
+          fi
+          if [ -f "Pods/fmt/include/fmt/core.h" ]; then
+            sed -i '' 's/#[[:space:]]*define FMT_USE_CONSTEVAL 1/#  define FMT_USE_CONSTEVAL 0/g' Pods/fmt/include/fmt/core.h
+          fi
 
       - name: Build iOS Release (Unsigned)
         run: |

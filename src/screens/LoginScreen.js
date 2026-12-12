@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -10,16 +10,22 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { signIn, setApiBaseUrl } from '../services/api';
+import { signIn, setApiBaseUrl, hasSavedApiBaseUrl } from '../services/api';
 
 export default function LoginScreen({ theme, initialApiUrl, onToggleTheme, onSignIn }) {
-  const [apiUrl, setApiUrl] = useState(initialApiUrl || 'http://localhost:3000');
-  const [showApiConfig, setShowApiConfig] = useState(false);
+  const [apiUrl, setApiUrl] = useState(initialApiUrl || '');
+  const [needsApiUrl, setNeedsApiUrl] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    hasSavedApiBaseUrl().then((exists) => {
+      setNeedsApiUrl(!exists);
+    });
+  }, []);
 
   const handleSubmit = async () => {
     const trimmed = email.trim();
@@ -32,11 +38,18 @@ export default function LoginScreen({ theme, initialApiUrl, onToggleTheme, onSig
       setError('Password is required.');
       return;
     }
+    if (needsApiUrl && !/^https?:\/\//i.test(apiUrl.trim())) {
+      setError('Enter a valid API Base URL starting with http:// or https://');
+      return;
+    }
     setError('');
     setLoading(true);
     try {
-      await setApiBaseUrl(apiUrl);
+      if (needsApiUrl) {
+        await setApiBaseUrl(apiUrl);
+      }
       const data = await signIn(trimmed, password);
+      setNeedsApiUrl(false);
       const userObj = data?.user || {
         name: trimmed === 'Administrator' ? 'Administrator' : trimmed.split('@')[0],
         email: trimmed,
@@ -105,14 +118,7 @@ export default function LoginScreen({ theme, initialApiUrl, onToggleTheme, onSig
           </View>
         </View>
 
-        <TouchableOpacity onPress={() => setShowApiConfig((v) => !v)} style={styles.apiToggle}>
-          <Ionicons name="server-outline" size={14} color={theme.primary} />
-          <Text style={{ fontSize: 12, fontWeight: '500', color: theme.primary }}>
-            {showApiConfig ? 'Hide API Server URL' : 'Configure API Server URL'}
-          </Text>
-        </TouchableOpacity>
-
-        {showApiConfig && (
+        {needsApiUrl && (
           <View style={styles.field}>
             <Text style={[styles.label, { color: theme.muted }]}>API Base URL</Text>
             <TextInput
@@ -122,6 +128,7 @@ export default function LoginScreen({ theme, initialApiUrl, onToggleTheme, onSig
               placeholderTextColor={theme.placeholder}
               autoCapitalize="none"
               autoCorrect={false}
+              keyboardType="url"
               style={[styles.input, { backgroundColor: theme.surface2, borderColor: theme.border, color: theme.text }]}
             />
           </View>
@@ -182,7 +189,6 @@ const styles = StyleSheet.create({
   input: { height: 44, borderWidth: 1, borderRadius: 9, paddingHorizontal: 13, fontSize: 13 },
   pwRow: { position: 'relative', flexDirection: 'row', alignItems: 'center' },
   eyeBtn: { position: 'absolute', right: 12, padding: 4 },
-  apiToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 },
   errorBox: { padding: 10, borderRadius: 8, marginBottom: 12 },
   primaryBtn: { height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   primaryBtnText: { color: '#ffffff', fontSize: 15, fontWeight: '600' },

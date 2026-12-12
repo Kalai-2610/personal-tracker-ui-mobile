@@ -5,21 +5,37 @@ const STORAGE_KEYS = {
   AUTH: 'personalTrackerAuth',
 };
 
-let baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3000';
+let baseUrl = (
+  process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3000'
+).replace(/\/+$/, '');
+
 let authState = {
   accessToken: null,
   refreshToken: null,
   sessionId: null,
 };
 
-export async function initApiConfig() {
+export async function hasSavedApiBaseUrl() {
   try {
     const savedUrl = await AsyncStorage.getItem(STORAGE_KEYS.BASE_URL);
-    if (savedUrl) baseUrl = savedUrl;
+    return Boolean(savedUrl && savedUrl.trim());
+  } catch (_) {
+    return false;
+  }
+}
+
+export async function initApiConfig() {
+  let hasSavedBaseUrl = false;
+  try {
+    const savedUrl = await AsyncStorage.getItem(STORAGE_KEYS.BASE_URL);
+    if (savedUrl && savedUrl.trim()) {
+      baseUrl = savedUrl.trim().replace(/\/+$/, '');
+      hasSavedBaseUrl = true;
+    }
     const savedAuth = await AsyncStorage.getItem(STORAGE_KEYS.AUTH);
     if (savedAuth) authState = JSON.parse(savedAuth);
   } catch (_) {}
-  return { baseUrl, authState };
+  return { baseUrl, authState, hasSavedBaseUrl };
 }
 
 export function getApiBaseUrl() {
@@ -27,10 +43,13 @@ export function getApiBaseUrl() {
 }
 
 export async function setApiBaseUrl(nextUrl) {
-  baseUrl = String(nextUrl || '').trim().replace(/\/+$/, '');
-  try {
-    await AsyncStorage.setItem(STORAGE_KEYS.BASE_URL, baseUrl);
-  } catch (_) {}
+  const normalized = String(nextUrl || '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(normalized)) {
+    throw new Error('API Base URL must start with http:// or https://');
+  }
+  baseUrl = normalized;
+  await AsyncStorage.setItem(STORAGE_KEYS.BASE_URL, baseUrl);
+  return baseUrl;
 }
 
 export async function saveAuthSession(nextAuth) {

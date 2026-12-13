@@ -62,19 +62,19 @@ jobs:
           }
           EOF
 
-      - name: Build Debug APK
+      - name: Build Release APK
         env:
           GRADLE_OPTS: "-Xmx4096m -XX:MaxMetaspaceSize=1024m"
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: personal-tracker-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
   build-ios:
     name: Build iOS App (Unsigned)
@@ -120,7 +120,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_IDENTITY="" \
             build
 
       - name: Package iOS App
@@ -155,7 +155,7 @@ jobs:
           path: release-assets
 
       - name: Rename Android APK
-        run: mv release-assets/app-debug.apk release-assets/PersonalTracker-Android.apk
+        run: mv release-assets/app-release.apk release-assets/PersonalTracker-Android.apk
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

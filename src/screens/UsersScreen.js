@@ -24,19 +24,24 @@ export default function UsersScreen({ theme, onToast }) {
   const [editingUser, setEditingUser] = useState(null);
   const [formName, setFormName] = useState('');
   const [formEmail, setFormEmail] = useState('');
+  const [formPassword, setFormPassword] = useState('');
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const res = await listUsers({
-        status: statusFilter,
+        ...(statusFilter === 'deactivated' ? { is_active: 0 } : {}),
         search: search.trim() || undefined,
         page: 1,
         size: 50,
       });
       const items = res?.data || res?.rows || res || [];
-      setUsers(Array.isArray(items) ? items : []);
+      const list = (Array.isArray(items) ? items : []).filter((u) => {
+        const active = u.is_active !== undefined ? Boolean(u.is_active) : u.status === 'active';
+        return statusFilter === 'active' ? active : !active;
+      });
+      setUsers(list);
     } catch (err) {
       setError(err?.message || 'Failed to load users.');
     } finally {
@@ -52,6 +57,7 @@ export default function UsersScreen({ theme, onToast }) {
     setEditingUser(null);
     setFormName('');
     setFormEmail('');
+    setFormPassword('');
     setFormVisible(true);
   };
 
@@ -64,14 +70,18 @@ export default function UsersScreen({ theme, onToast }) {
 
   const submitForm = async () => {
     if (!formName.trim() || !formEmail.trim()) return;
+    if (!editingUser && formPassword.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
     setSaving(true);
     try {
       const payload = { name: formName.trim(), email: formEmail.trim() };
       if (editingUser) {
-        await updateUser(editingUser.id, payload);
+        await updateUser(editingUser._id || editingUser.id, payload);
         onToast('User updated');
       } else {
-        await createUser(payload);
+        await createUser({ ...payload, password: formPassword });
         onToast('User created');
       }
       setFormVisible(false);
@@ -85,10 +95,11 @@ export default function UsersScreen({ theme, onToast }) {
 
   const handleToggleStatus = async (u) => {
     if (u.isSystem) return;
-    const nextStatus = u.status === 'active' ? 'deactivated' : 'active';
+    const currentlyActive = u.is_active !== undefined ? Boolean(u.is_active) : u.status === 'active';
+    const nextActive = !currentlyActive;
     try {
-      await updateUserStatus(u.id, nextStatus);
-      onToast(`User ${nextStatus === 'active' ? 'reactivated' : 'deactivated'}`);
+      await updateUserStatus(u._id || u.id, nextActive);
+      onToast(`User ${nextActive ? 'reactivated' : 'deactivated'}`);
       loadUsers();
     } catch (err) {
       setError(err?.message || 'Failed to update user status.');
@@ -139,8 +150,11 @@ export default function UsersScreen({ theme, onToast }) {
             <Text style={{ color: theme.muted, fontSize: 13 }}>No users found.</Text>
           </View>
         ) : (
-          users.map((u) => (
-            <View key={u.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          users.map((u) => {
+           const uid = u._id || u.id;
+           const isActive = u.is_active !== undefined ? Boolean(u.is_active) : u.status === 'active';
+           return (
+            <View key={uid} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={[styles.name, { color: theme.text }]}>{u.name}</Text>
@@ -161,18 +175,19 @@ export default function UsersScreen({ theme, onToast }) {
                     onPress={() => handleToggleStatus(u)}
                     style={[
                       styles.statusBtn,
-                      { backgroundColor: u.status === 'active' ? theme.dangerBg : theme.successBg },
+                      { backgroundColor: isActive ? theme.dangerBg : theme.successBg },
                     ]}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: u.status === 'active' ? theme.danger : theme.success }}>
-                      {u.status === 'active' ? 'Deactivate' : 'Reactivate'}
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: isActive ? theme.danger : theme.success }}>
+                      {isActive ? 'Deactivate' : 'Reactivate'}
                     </Text>
                   </TouchableOpacity>
                 )}
               </View>
             </View>
-          ))
+          )})
         )}
+
       </ScrollView>
 
       <TouchableOpacity onPress={openAdd} style={[styles.fab, { backgroundColor: theme.primary }]}>
@@ -208,6 +223,19 @@ export default function UsersScreen({ theme, onToast }) {
                 autoCapitalize="none"
                 style={[styles.input, { backgroundColor: theme.surface2, borderColor: theme.border, color: theme.text }]}
               />
+               {!editingUser && (
+          <>
+            <Text style={[styles.fieldLabel, { color: theme.muted }]}>Password</Text>
+            <TextInput
+              value={formPassword}
+              onChangeText={setFormPassword}
+              placeholder="At least 8 characters"
+              placeholderTextColor={theme.placeholder}
+              secureTextEntry
+              style={[styles.input, { backgroundColor: theme.surface2, borderColor: theme.border, color: theme.text }]}
+            />
+          </>
+        )}
               <TouchableOpacity
                 onPress={submitForm}
                 disabled={saving}

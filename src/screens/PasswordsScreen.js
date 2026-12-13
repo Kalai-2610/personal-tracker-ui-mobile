@@ -79,7 +79,7 @@ export default function PasswordsScreen({
     setFormType(item.type || 'personal');
     setFormName(item.name || '');
     setFormWebsite(item.website || '');
-    setFormLoginId(item.loginId || item.username || item.user_id || '');
+    setFormLoginId(item.loginId || item.username || item.user_id || (item._id ? item.id : '') || '');
     setFormPassword(item.password || '');
     setFormVisible(true);
   };
@@ -96,7 +96,7 @@ export default function PasswordsScreen({
         password: formPassword,
       };
       if (editingPw) {
-        await updatePassword(editingPw.id, payload);
+        await updatePassword(editingPw._id ||editingPw.id, payload);
         onToast('Password updated');
       } else {
         await createPassword(payload);
@@ -216,10 +216,11 @@ export default function PasswordsScreen({
           </View>
         ) : (
           passwords.map((item) => {
-            const isRev = !!revealed[item.id];
-            const loginDisplay = item.loginId || item.username || item.user_id || '';
+            const itemId = item._id || item.id;
+            const isRev = !!revealed[itemId];
+            const loginDisplay = item.loginId || item.username || item.user_id|| (item._id ? item.id : '') || '';
             return (
-              <View key={item.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View key={itemId} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={styles.cardTop}>
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -236,7 +237,7 @@ export default function PasswordsScreen({
                     <TouchableOpacity onPress={() => openEdit(item)} style={styles.iconAction}>
                       <Ionicons name="pencil" size={15} color={theme.muted} />
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => handleDelete(item.id)} style={styles.iconAction}>
+                    <TouchableOpacity onPress={() => handleDelete(itemId)} style={styles.iconAction}>
                       <Ionicons name="trash-outline" size={15} color={theme.danger} />
                     </TouchableOpacity>
                   </View>
@@ -247,7 +248,7 @@ export default function PasswordsScreen({
                     {isRev ? item.password : '••••••••••••'}
                   </Text>
                   <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <TouchableOpacity onPress={() => setRevealed((r) => ({ ...r, [item.id]: !r[item.id] }))}>
+                    <TouchableOpacity onPress={() => setRevealed((r) => ({ ...r, [itemId]: !r[itemId] }))}>
                       <Ionicons name={isRev ? 'eye-off-outline' : 'eye-outline'} size={17} color={theme.muted} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => copyPassword(item.password)}>

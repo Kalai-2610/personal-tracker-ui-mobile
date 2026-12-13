@@ -164,7 +164,7 @@ export default function App() {
     if (!oldPw || !newPw) return;
     setCpwLoading(true);
     try {
-      await changePassword({ currentPassword: oldPw, newPassword: newPw });
+      await changePassword({ old_password: oldPw, new_password: newPw });
       setCpwModalOpen(false);
       setOldPw('');
       setNewPw('');
@@ -196,8 +196,7 @@ export default function App() {
 
   const tabs = user?.isSystem
     ? [
-        { id: 'users', label: 'Users', icon: 'people-outline' },
-        { id: 'lookups', label: 'Lookups', icon: 'layers-outline' },
+        { id: 'users', label: 'Users', icon: 'people-outline' }
       ]
     : [
         { id: 'home', label: 'Home', icon: 'home-outline' },
@@ -214,6 +213,15 @@ export default function App() {
     users: 'User Management',
   };
 
+   const calcRemainingSeconds = (expireOn) => {
+   if (!expireOn) return 1800;
+   const ms = typeof expireOn === 'number'
+     ? (expireOn < 1e12 ? expireOn * 1000 : expireOn)
+     : new Date(expireOn).getTime();
+   if (Number.isNaN(ms)) return 1800;
+   return Math.max(0, Math.floor((ms - Date.now()) / 1000));
+ };
+
   const mm = String(Math.floor(sessionSeconds / 60)).padStart(2, '0');
   const ss = String(sessionSeconds % 60).padStart(2, '0');
 
@@ -228,7 +236,7 @@ export default function App() {
           onSignIn={(u) => {
             setUser(u);
             setActiveTab(u.isSystem ? 'users' : 'home');
-            setSessionSeconds(1800);
+            setSessionSeconds(calcRemainingSeconds(u.expireOn));
           }}
         />
       ) : (
@@ -338,22 +346,22 @@ export default function App() {
                     <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text }}>Change Password</Text>
                     <Ionicons name="lock-closed-outline" size={16} color={theme.muted} />
                   </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => {
-                      setProfileOpen(false);
-                      setEncModalOpen(true);
-                    }}
-                    style={[styles.menuRow, { borderColor: theme.border }]}
-                  >
-                    <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text }}>
-                      Encryption Keys (Generate / Import JSON)
-                    </Text>
-                    <Text style={{ fontSize: 11, color: theme.muted }}>
-                      {encryptionKeys ? 'Active' : 'Not set'}
-                    </Text>
-                  </TouchableOpacity>
-
+                  {!user?.isSystem && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setProfileOpen(false);
+                        setEncModalOpen(true);
+                      }}
+                      style={[styles.menuRow, { borderColor: theme.border }]}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text }}>
+                        Encryption Keys (Generate / Import JSON)
+                      </Text>
+                      <Text style={{ fontSize: 11, color: theme.muted }}>
+                        {encryptionKeys ? 'Active' : 'Not set'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
                     onPress={handleSignOut}
                     style={[styles.signOutBtn, { backgroundColor: theme.dangerBg }]}

@@ -80,11 +80,12 @@ export default function TransactionsScreen({ theme, onToast }) {
           ? ['amount', 'asc']
           : ['date', 'desc'];
 
+          const selectedTypeObj = typeFilter ? lookups.find((l) => l.type === 'type' && String(l.name).toLowerCase() === typeFilter.toLowerCase())  : null;
         const res = await listTransactions({
           search: search.trim() || undefined,
-          type: typeFilter || undefined,
-          sort_by: sortField,
-          sort_order: sortDir,
+          type: selectedTypeObj ? (selectedTypeObj._id || selectedTypeObj.id) : undefined,
+          sortBy: sortField,
+          sortOrder: sortDir,
           page: 1,
           size: 50,
         });
@@ -116,7 +117,7 @@ export default function TransactionsScreen({ theme, onToast }) {
     } finally {
       setLoading(false);
     }
-  }, [mode, search, typeFilter, sortBy, groupBy, summaryType]);
+  }, [mode, search, typeFilter, sortBy, groupBy, summaryType, lookups]);
 
   useEffect(() => {
     loadLookups();
@@ -132,12 +133,14 @@ export default function TransactionsScreen({ theme, onToast }) {
 
   const availableCategories = useMemo(() => {
     const typeObj = lookups.find((l) => l.type === 'type' && l.name === formType);
-    return lookups.filter((l) => l.type === 'category' && (!typeObj || l.parent_id === typeObj.id || l.parentId === typeObj.id));
+    const typeId = typeObj?._id || typeObj?.id;
+    return lookups.filter((l) => l.type === 'category' && (!typeId || l.parent_id === typeId || l.parentId === typeId));
   }, [lookups, formType]);
 
   const availableSubCategories = useMemo(() => {
     const catObj = lookups.find((l) => l.type === 'category' && l.name === formCategory);
-    return lookups.filter((l) => l.type === 'sub_category' && (!catObj || l.parent_id === catObj.id || l.parentId === catObj.id));
+    const catId = catObj?._id || catObj?.id;
+    return lookups.filter((l) => l.type === 'sub_category' && (!catId || l.parent_id === catId || l.parentId === catId));
   }, [lookups, formCategory]);
 
   const openAdd = () => {
@@ -170,18 +173,22 @@ export default function TransactionsScreen({ theme, onToast }) {
     if (!formDesc.trim() || !Number(formAmount)) return;
     setSaving(true);
     try {
+      const findLookupId = (type, name) => {
+        const match = lookups.find((l) => l.type === type && l.name === name);
+        return match ? (match._id || match.id) : undefined;
+      };
       const payload = {
         date: formDate,
         description: formDesc.trim(),
-        account: formAccount,
-        type: formType,
-        category: formCategory,
-        sub_category: formSubCategory,
-        payment_mode: formPaymentMode,
+        account: findLookupId('account', formAccount),
+        type: findLookupId('type', formType),
+        category: formCategory ? findLookupId('category', formCategory) : undefined,
+        sub_category: formSubCategory ? findLookupId('sub_category', formSubCategory) : undefined,
+        payment_mode: formPaymentMode ? findLookupId('payment_mode', formPaymentMode) : undefined,
         amount: Number(formAmount),
       };
       if (editingTx) {
-        await updateTransaction(editingTx.id, payload);
+        await updateTransaction(editingTx._id || editingTx.id, payload);
         onToast('Transaction updated');
       } else {
         await createTransaction(payload);
@@ -286,9 +293,10 @@ export default function TransactionsScreen({ theme, onToast }) {
               </View>
             ) : (
               transactions.map((tx) => {
+                const txId = tx._id || tx.id;
                 const isInc = String(tx.type).toLowerCase() === 'income';
                 return (
-                  <View key={tx.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <View key={txId} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                     <View style={styles.cardLeft}>
                       <View style={[styles.txIcon, { backgroundColor: isInc ? theme.successBg : theme.dangerBg }]}>
                         <Ionicons
@@ -317,7 +325,7 @@ export default function TransactionsScreen({ theme, onToast }) {
                         <TouchableOpacity onPress={() => openEdit(tx)} style={styles.iconAction}>
                           <Ionicons name="pencil" size={14} color={theme.muted} />
                         </TouchableOpacity>
-                        <TouchableOpacity onPress={() => handleDelete(tx.id)} style={styles.iconAction}>
+                        <TouchableOpacity onPress={() => handleDelete(txId)} style={styles.iconAction}>
                           <Ionicons name="trash-outline" size={14} color={theme.danger} />
                         </TouchableOpacity>
                       </View>

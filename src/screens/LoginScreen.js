@@ -51,9 +51,11 @@ export default function LoginScreen({ theme, initialApiUrl, onToggleTheme, onSig
       const data = await signIn(trimmed, password);
       setNeedsApiUrl(false);
       const userObj = data?.user || {
-        name: trimmed === 'Administrator' ? 'Administrator' : trimmed.split('@')[0],
+        id: data?.userId,
+        name: data?.user_name || (trimmed === 'Administrator' ? 'Administrator' : trimmed.split('@')[0]),
         email: trimmed,
-        isSystem: trimmed === 'Administrator',
+        isSystem: Boolean(data?.isSystem ?? trimmed === 'Administrator'),
+        expireOn: data?._expire_on || null,
       };
       onSignIn(userObj);
     } catch (err) {
@@ -90,7 +92,7 @@ export default function LoginScreen({ theme, initialApiUrl, onToggleTheme, onSig
           <TextInput
             value={email}
             onChangeText={setEmail}
-            placeholder="name@example.com or Administrator"
+            placeholder="name@example.com"
             placeholderTextColor={theme.placeholder}
             autoCapitalize="none"
             keyboardType="email-address"

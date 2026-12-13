@@ -11,8 +11,8 @@ let baseUrl = (
 
 let authState = {
   accessToken: null,
-  refreshToken: null,
   sessionId: null,
+  expireOn: null,
 };
 
 export async function hasSavedApiBaseUrl() {
@@ -54,9 +54,9 @@ export async function setApiBaseUrl(nextUrl) {
 
 export async function saveAuthSession(nextAuth) {
   authState = {
-    accessToken: nextAuth?.accessToken || nextAuth?.token || null,
-    refreshToken: nextAuth?.refreshToken || null,
+    accessToken: nextAuth?.access_token || nextAuth?.accessToken|| null,
     sessionId: nextAuth?.sessionId || null,
+    expireOn: nextAuth?._expire_on || nextAuth?.expireOn|| null,
   };
   try {
     await AsyncStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify(authState));
@@ -64,31 +64,32 @@ export async function saveAuthSession(nextAuth) {
 }
 
 export async function clearAuthSession() {
-  authState = { accessToken: null, refreshToken: null, sessionId: null };
+  authState = { accessToken: null, sessionId: null, expireOn: null };
   try {
     await AsyncStorage.removeItem(STORAGE_KEYS.AUTH);
   } catch (_) {}
 }
 
 async function tryRefreshToken() {
-  if (!authState.refreshToken) return false;
+  if (!authState.accessToken || !authState.sessionId) return false;
   try {
-    const res = await fetch(`${baseUrl}/auth/v1/refresh`, {
-      method: 'POST',
+    const res = await fetch(`${baseUrl}/auth/v1/refresh_token`, {
+      method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        ...(authState.sessionId ? { sessionId: authState.sessionId } : {}),
+        Authorization: `Bearer ${authState.accessToken}`,
+        sessionId: authState.sessionId,
       },
-      body: JSON.stringify({ refreshToken: authState.refreshToken }),
-    });
+     });
     if (!res.ok) return false;
     const data = await res.json();
     const payload = data?.data || data;
-    if (payload?.accessToken || payload?.token) {
+    const nextToken = payload?.access_token || payload?.accessToken || payload?.token;
+    if (nextToken) {
       await saveAuthSession({
-        accessToken: payload.accessToken || payload.token,
-        refreshToken: payload.refreshToken || authState.refreshToken,
+        access_token: nextToken,
         sessionId: payload.sessionId || authState.sessionId,
+        _expire_on: payload._expire_on || authState.expireOn,
       });
       return true;
     }
@@ -159,9 +160,9 @@ export async function signIn(email, password) {
   });
   const data = res?.data || res;
   await saveAuthSession({
-    accessToken: data?.accessToken || data?.token,
-    refreshToken: data?.refreshToken,
+    accessToken: data?.access_token,
     sessionId: data?.sessionId,
+    _expire_on: data?._expire_on,
   });
   return data;
 }
@@ -285,9 +286,9 @@ export function updateUser(id, payload) {
   });
 }
 
-export function updateUserStatus(id, status) {
+export function updateUserStatus(id, isActive) {
   return request(`/api/v1/users/${encodeURIComponent(id)}/status`, {
     method: 'PATCH',
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ is_active: Boolean(isActive) }),
   });
 }

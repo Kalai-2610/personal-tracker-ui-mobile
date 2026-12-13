@@ -54,7 +54,7 @@ export default function LookupsScreen({ theme, onToast }) {
   }, [loadLookups]);
 
   const parentFilter = useMemo(
-    () => (parentFilterId ? lookups.find((l) => l.id === parentFilterId) : null),
+    () => (parentFilterId ? lookups.find((l) => (l._id || l.id) === parentFilterId) : null),
     [lookups, parentFilterId]
   );
 
@@ -64,7 +64,7 @@ export default function LookupsScreen({ theme, onToast }) {
       .filter((l) => {
         if (l.type !== activeType) return false;
         const pid = l.parent_id ?? l.parentId ?? null;
-        if (parentFilter && pid !== parentFilter.id) return false;
+        if (parentFilter && pid !== (parentFilter._id || parentFilter.id)) return false;
         if (q && !String(l.name || '').toLowerCase().includes(q)) return false;
         return true;
       })
@@ -80,7 +80,7 @@ export default function LookupsScreen({ theme, onToast }) {
   const openAdd = () => {
     setEditingItem(null);
     setFormName('');
-    setFormParentId(parentFilterId || (availableParents[0]?.id ?? null));
+    setFormParentId(parentFilterId || (availableParents[0]?._id ?? availableParents[0]?.id ?? null));
     setFormVisible(true);
   };
 
@@ -101,7 +101,7 @@ export default function LookupsScreen({ theme, onToast }) {
         parent_id: formParentId || undefined,
       };
       if (editingItem) {
-        await updateLookup(editingItem.id, payload);
+        await updateLookup(editingItem._id || editingItem.id, payload);
         onToast('Lookup updated');
       } else {
         await createLookup(payload);
@@ -193,11 +193,12 @@ export default function LookupsScreen({ theme, onToast }) {
           </View>
         ) : (
           filtered.map((item) => {
+            const itemId = item._id || item.id;
             const pid = item.parent_id ?? item.parentId ?? null;
-            const parent = pid ? lookups.find((p) => p.id === pid) : null;
+            const parent = pid ? lookups.find((p) => (p._id || p.id) === pid) : null;
             const canDrill = item.type === 'type' || item.type === 'category';
             return (
-              <View key={item.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View key={itemId} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.name, { color: theme.text }]}>{item.name}</Text>
                   <Text style={[styles.meta, { color: theme.muted }]}>
@@ -209,7 +210,7 @@ export default function LookupsScreen({ theme, onToast }) {
                     <TouchableOpacity
                       onPress={() => {
                         setActiveType(item.type === 'type' ? 'category' : 'sub_category');
-                        setParentFilterId(item.id);
+                        setParentFilterId(itemId);
                       }}
                       style={[styles.drillBtn, { backgroundColor: theme.surface2, borderColor: theme.border }]}
                     >
@@ -219,7 +220,7 @@ export default function LookupsScreen({ theme, onToast }) {
                   <TouchableOpacity onPress={() => openEdit(item)} style={styles.iconAction}>
                     <Ionicons name="pencil" size={15} color={theme.muted} />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDelete(item.id)} style={styles.iconAction}>
+                  <TouchableOpacity onPress={() => handleDelete(itemId)} style={styles.iconAction}>
                     <Ionicons name="trash-outline" size={15} color={theme.danger} />
                   </TouchableOpacity>
                 </View>
@@ -249,15 +250,18 @@ export default function LookupsScreen({ theme, onToast }) {
                 <>
                   <Text style={[styles.fieldLabel, { color: theme.muted }]}>Parent ({parentType})</Text>
                   <View style={styles.wrapRow}>
-                    {availableParents.map((p) => (
-                      <TouchableOpacity
-                        key={p.id}
-                        onPress={() => setFormParentId(p.id)}
-                        style={[styles.chip, { backgroundColor: formParentId === p.id ? theme.primaryTint : theme.surface2, borderColor: formParentId === p.id ? theme.primary : theme.border }]}
-                      >
-                        <Text style={{ fontSize: 11, fontWeight: '600', color: formParentId === p.id ? theme.primary : theme.text }}>{p.name}</Text>
-                      </TouchableOpacity>
-                    ))}
+                    {availableParents.map((p) => {
+                      const pId = p._id || p.id;
+                      return (
+                        <TouchableOpacity
+                          key={pId}
+                          onPress={() => setFormParentId(pId)}
+                          style={[styles.chip, { backgroundColor: formParentId === pId ? theme.primaryTint : theme.surface2, borderColor: formParentId === pId ? theme.primary : theme.border }]}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '600', color: formParentId === pId ? theme.primary : theme.text }}>{p.name}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 </>
               )}

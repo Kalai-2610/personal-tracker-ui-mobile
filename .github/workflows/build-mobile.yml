@@ -70,6 +70,30 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
+      - name: Sign & verify Release APK
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+          KEYSTORE="$HOME/release.keystore"
+
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -alias personaltracker \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass android123 -keypass android123 \
+              -dname "CN=PersonalTracker,O=Dev,C=US"
+          fi
+
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias personaltracker \
+            --ks-pass pass:android123 \
+            --key-pass pass:android123 \
+            "$APK_PATH"
+
+          "$APKSIGNER" verify --verbose "$APK_PATH"
+
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:

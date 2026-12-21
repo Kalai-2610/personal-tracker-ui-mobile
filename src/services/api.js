@@ -130,7 +130,9 @@ async function request(path, options = {}, retried = false) {
   }
 
   if (!res.ok) {
-    const msg = body?.message || body?.error || `Request failed (${res.status})`;
+    const detail = body?.message || null;
+    const errors = Array.isArray(body?.error) ? body.error?.filter(err => err?.message).map((e, i) => (i+1) + '. ' + e.message).join('\n') : body?.error || null;
+    const msg = errors ? (detail ? `${detail}\n${errors}` : errors) : detail || `Request failed (${res.status})`;
     const err = new Error(msg);
     err.status = res.status;
     throw err;

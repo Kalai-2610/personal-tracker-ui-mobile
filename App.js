@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -46,13 +46,19 @@ export default function App() {
   const [oldPw, setOldPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [cpwLoading, setCpwLoading] = useState(false);
-  const [toastMsg, setToastMsg] = useState('');
+  const [toast, setToast] = useState({ msg: '', type: 'default' });
+
+  const toastTimerRef = useRef(null);
 
   const theme = THEMES[themeMode];
 
-  const showToast = (msg) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 2400);
+  const showToast = (msg, type = 'default') => {
+    if (!msg) return;
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ msg: String(msg), type });
+    toastTimerRef.current = setTimeout(() => {
+      setToast({ msg: '', type: 'default' });
+    }, 3200);
   };
 
   useEffect(() => {
@@ -161,7 +167,10 @@ export default function App() {
   };
 
   const handleChangePassword = async () => {
-    if (!oldPw || !newPw) return;
+    if (!oldPw || !newPw) {
+      showToast('Enter both current and new password.', 'error');
+      return;
+    }
     setCpwLoading(true);
     try {
       await changePassword({ old_password: oldPw, new_password: newPw });
@@ -170,7 +179,7 @@ export default function App() {
       setNewPw('');
       showToast('Password updated');
     } catch (err) {
-      Alert.alert('Error', err?.message || 'Failed to update password.');
+      showToast(err?.message || 'Failed to update password.', 'error');
     } finally {
       setCpwLoading(false);
     }
@@ -226,247 +235,381 @@ export default function App() {
   const ss = String(sessionSeconds % 60).padStart(2, '0');
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
-      {!user ? (
-        <LoginScreen
-          theme={theme}
-          initialApiUrl={apiUrl}
-          onToggleTheme={toggleTheme}
-          onSignIn={(u) => {
-            setUser(u);
-            setActiveTab(u.isSystem ? 'users' : 'home');
-            setSessionSeconds(calcRemainingSeconds(u.expireOn));
-          }}
-        />
-      ) : (
-        <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} edges={['top', 'bottom']}>
-          <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-            <View style={styles.headerLeft}>
-              <View style={[styles.brandMark, { backgroundColor: theme.primary }]}>
-                <Ionicons name="wallet" size={18} color="#ffffff" />
-              </View>
-              <View>
-                <Text style={[styles.headerTitle, { color: theme.text }]}>{titles[activeTab]}</Text>
-                <Text style={[styles.headerSub, { color: theme.muted }]}>Session: {mm}:{ss}</Text>
-              </View>
-            </View>
-            <View style={styles.headerRight}>
-              <TouchableOpacity
-                onPress={toggleTheme}
-                style={[styles.circleBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              >
-                <Ionicons name={themeMode === 'dark' ? 'sunny' : 'moon'} size={16} color={theme.text} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setProfileOpen(true)}
-                style={[styles.profileBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              >
-                <View style={[styles.avatar, { backgroundColor: theme.primaryTint }]}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.primary }}>
-                    {(user.name || user.email || 'U').charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.text }} numberOfLines={1}>
-                  {user.isSystem ? 'Admin' : (user.name || user.email).split(' ')[0]}
-                </Text>
-                <Ionicons name="chevron-down" size={14} color={theme.muted} />
-              </TouchableOpacity>
-            </View>
-          </View>
+		<SafeAreaProvider>
+			<StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+			{!user ? (
+				<LoginScreen
+					theme={theme}
+					initialApiUrl={apiUrl}
+					onToggleTheme={toggleTheme}
+					onSignIn={(u) => {
+						setUser(u);
+						setActiveTab(u.isSystem ? 'users' : 'home');
+						setSessionSeconds(calcRemainingSeconds(u.expireOn));
+					}}
+				/>
+			) : (
+				<SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} edges={['top', 'bottom']}>
+					<View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+						<View style={styles.headerLeft}>
+							<View style={[styles.brandMark, { backgroundColor: theme.primary }]}>
+								<Ionicons name="wallet" size={18} color="#ffffff" />
+							</View>
+							<View>
+								<Text style={[styles.headerTitle, { color: theme.text }]}>{titles[activeTab]}</Text>
+								<Text style={[styles.headerSub, { color: theme.muted }]}>
+									Session: {mm}:{ss}
+								</Text>
+							</View>
+						</View>
+						<View style={styles.headerRight}>
+							<TouchableOpacity
+								onPress={toggleTheme}
+								style={[
+									styles.circleBtn,
+									{ backgroundColor: theme.surface, borderColor: theme.border }
+								]}
+							>
+								<Ionicons name={themeMode === 'dark' ? 'sunny' : 'moon'} size={16} color={theme.text} />
+							</TouchableOpacity>
+							<TouchableOpacity
+								onPress={() => setProfileOpen(true)}
+								style={[
+									styles.profileBtn,
+									{ backgroundColor: theme.surface, borderColor: theme.border }
+								]}
+							>
+								<View style={[styles.avatar, { backgroundColor: theme.primaryTint }]}>
+									<Text style={{ fontSize: 12, fontWeight: '700', color: theme.primary }}>
+										{(user.name || user.email || 'U').charAt(0).toUpperCase()}
+									</Text>
+								</View>
+								<Text style={{ fontSize: 12, fontWeight: '600', color: theme.text }} numberOfLines={1}>
+									{user.isSystem ? 'Admin' : (user.name || user.email).split(' ')[0]}
+								</Text>
+								<Ionicons name="chevron-down" size={14} color={theme.muted} />
+							</TouchableOpacity>
+						</View>
+					</View>
 
-          <View style={{ flex: 1 }}>
-            {activeTab === 'home' && <HomeScreen theme={theme} onNavigate={setActiveTab} />}
-            {activeTab === 'transactions' && <TransactionsScreen theme={theme} onToast={showToast} />}
-            {activeTab === 'passwords' && (
-              <PasswordsScreen
-                theme={theme}
-                encryptionKeys={encryptionKeys}
-                onGenerateKey={generateEncryptionKey}
-                onOpenEncryptionModal={() => setEncModalOpen(true)}
-                onToast={showToast}
-              />
-            )}
-            {activeTab === 'lookups' && <LookupsScreen theme={theme} onToast={showToast} />}
-            {activeTab === 'users' && <UsersScreen theme={theme} onToast={showToast} />}
-          </View>
+					<View style={{ flex: 1 }}>
+						{activeTab === 'home' && <HomeScreen theme={theme} onNavigate={setActiveTab} />}
+						{activeTab === 'transactions' && (
+							<TransactionsScreen theme={theme} onToast={showToast} toast={toast} />
+						)}
+						{activeTab === 'passwords' && (
+							<PasswordsScreen
+								theme={theme}
+								encryptionKeys={encryptionKeys}
+								onGenerateKey={generateEncryptionKey}
+								onOpenEncryptionModal={() => setEncModalOpen(true)}
+								onToast={showToast}
+								toast={toast}
+							/>
+						)}
+						{activeTab === 'lookups' && <LookupsScreen theme={theme} onToast={showToast} toast={toast} />}
+						{activeTab === 'users' && <UsersScreen theme={theme} onToast={showToast} toast={toast} />}
+					</View>
 
-          <View style={[styles.bottomNav, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
-            {tabs.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <TouchableOpacity key={tab.id} onPress={() => setActiveTab(tab.id)} style={styles.navItem}>
-                  <View style={[styles.navPill, active && { backgroundColor: theme.primaryTint }]}>
-                    <Ionicons name={tab.icon} size={20} color={active ? theme.primary : theme.muted} />
-                  </View>
-                  <Text style={{ fontSize: 11, fontWeight: active ? '600' : '500', color: active ? theme.primary : theme.muted }}>
-                    {tab.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+					<View style={[styles.bottomNav, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+						{tabs.map((tab) => {
+							const active = activeTab === tab.id;
+							return (
+								<TouchableOpacity
+									key={tab.id}
+									onPress={() => setActiveTab(tab.id)}
+									style={styles.navItem}
+								>
+									<View style={styles.navPill}>
+										<Ionicons
+											name={tab.icon}
+											size={20}
+											color={active ? theme.primary : theme.muted}
+										/>
+									</View>
+									<Text
+										style={{
+											fontSize: 11,
+											fontWeight: active ? '600' : '500',
+											color: active ? theme.primary : theme.muted
+										}}
+									>
+										{tab.label}
+									</Text>
+								</TouchableOpacity>
+							);
+						})}
+					</View>
 
-          {toastMsg ? (
-            <View style={[styles.toast, { backgroundColor: theme.text }]}>
-              <Text style={{ color: theme.surface, fontSize: 12, fontWeight: '600' }}>{toastMsg}</Text>
-            </View>
-          ) : null}
+					{toast.msg ? (
+						<View
+							style={[
+								styles.toast,
+								{ backgroundColor: toast.type === 'error' ? theme.danger : theme.text }
+							]}
+						>
+							<Text
+								style={{
+									color: toast.type === 'error' ? '#fff' : theme.surface,
+									fontSize: 12,
+									fontWeight: '600'
+								}}
+							>
+								{toast.msg}
+							</Text>
+						</View>
+					) : null}
 
-          <Modal visible={profileOpen} animationType="slide" transparent>
-            <View style={styles.modalOverlay}>
-              <View style={[styles.modalSheet, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>Account & Settings</Text>
-                  <TouchableOpacity onPress={() => setProfileOpen(false)}>
-                    <Ionicons name="close" size={22} color={theme.muted} />
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.modalBody}>
-                  <View style={[styles.profileCard, { backgroundColor: theme.surface2, borderColor: theme.border }]}>
-                    <View style={[styles.avatarLg, { backgroundColor: theme.primary }]}>
-                      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>
-                        {(user.name || user.email || 'U').charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: theme.text }}>{user.name || user.email}</Text>
-                      <Text style={{ fontSize: 12, color: theme.muted }}>{user.email}</Text>
-                      <Text style={{ fontSize: 10, color: theme.muted, marginTop: 2 }}>{getApiBaseUrl()}</Text>
-                    </View>
-                  </View>
+					<Modal visible={profileOpen} animationType="slide" transparent>
+						<View style={styles.modalOverlay}>
+							<View
+								style={[
+									styles.modalSheet,
+									{ backgroundColor: theme.surface, borderColor: theme.border }
+								]}
+							>
+								<View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+									<Text style={[styles.modalTitle, { color: theme.text }]}>Account & Settings</Text>
+									<TouchableOpacity onPress={() => setProfileOpen(false)}>
+										<Ionicons name="close" size={22} color={theme.muted} />
+									</TouchableOpacity>
+								</View>
+								<View style={styles.modalBody}>
+									<View
+										style={[
+											styles.profileCard,
+											{ backgroundColor: theme.surface2, borderColor: theme.border }
+										]}
+									>
+										<View style={[styles.avatarLg, { backgroundColor: theme.primary }]}>
+											<Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>
+												{(user.name || user.email || 'U').charAt(0).toUpperCase()}
+											</Text>
+										</View>
+										<View style={{ flex: 1 }}>
+											<Text style={{ fontSize: 14, fontWeight: '700', color: theme.text }}>
+												{user.name || user.email}
+											</Text>
+											<Text style={{ fontSize: 12, color: theme.muted }}>{user.email}</Text>
+											<Text style={{ fontSize: 10, color: theme.muted, marginTop: 2 }}>
+												{getApiBaseUrl()}
+											</Text>
+										</View>
+									</View>
 
-                  <TouchableOpacity
-                    onPress={() => {
-                      setProfileOpen(false);
-                      setCpwModalOpen(true);
-                    }}
-                    style={[styles.menuRow, { borderColor: theme.border }]}
-                  >
-                    <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text }}>Change Password</Text>
-                    <Ionicons name="lock-closed-outline" size={16} color={theme.muted} />
-                  </TouchableOpacity>
-                  {!user?.isSystem && (
-                    <TouchableOpacity
-                      onPress={() => {
-                        setProfileOpen(false);
-                        setEncModalOpen(true);
-                      }}
-                      style={[styles.menuRow, { borderColor: theme.border }]}
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text }}>
-                        Encryption Keys (Generate / Import JSON)
-                      </Text>
-                      <Text style={{ fontSize: 11, color: theme.muted }}>
-                        {encryptionKeys ? 'Active' : 'Not set'}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                  <TouchableOpacity
-                    onPress={handleSignOut}
-                    style={[styles.signOutBtn, { backgroundColor: theme.dangerBg }]}
-                  >
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: theme.danger }}>Sign Out</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </Modal>
+									<TouchableOpacity
+										onPress={() => {
+											setProfileOpen(false);
+											setCpwModalOpen(true);
+										}}
+										style={[styles.menuRow, { borderColor: theme.border }]}
+									>
+										<Text style={{ fontSize: 13, fontWeight: '500', color: theme.text }}>
+											Change Password
+										</Text>
+										<Ionicons name="lock-closed-outline" size={16} color={theme.muted} />
+									</TouchableOpacity>
+									{!user?.isSystem && (
+										<TouchableOpacity
+											onPress={() => {
+												setProfileOpen(false);
+												setEncModalOpen(true);
+											}}
+											style={[styles.menuRow, { borderColor: theme.border }]}
+										>
+											<Text style={{ fontSize: 13, fontWeight: '500', color: theme.text }}>
+												Encryption Keys (Generate / Import JSON)
+											</Text>
+											<Text style={{ fontSize: 11, color: theme.muted }}>
+												{encryptionKeys ? 'Active' : 'Not set'}
+											</Text>
+										</TouchableOpacity>
+									)}
+									<TouchableOpacity
+										onPress={handleSignOut}
+										style={[styles.signOutBtn, { backgroundColor: theme.dangerBg }]}
+									>
+										<Text style={{ fontSize: 13, fontWeight: '700', color: theme.danger }}>
+											Sign Out
+										</Text>
+									</TouchableOpacity>
+								</View>
+							</View>
+						</View>
+					</Modal>
 
-          <Modal visible={cpwModalOpen} animationType="slide" transparent>
-            <View style={styles.modalOverlay}>
-              <View style={[styles.modalSheet, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>Change Password</Text>
-                  <TouchableOpacity onPress={() => setCpwModalOpen(false)}>
-                    <Ionicons name="close" size={22} color={theme.muted} />
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.modalBody}>
-                  <TextInput
-                    value={oldPw}
-                    onChangeText={setOldPw}
-                    secureTextEntry
-                    placeholder="Current password"
-                    placeholderTextColor={theme.placeholder}
-                    style={[styles.input, { backgroundColor: theme.surface2, borderColor: theme.border, color: theme.text }]}
-                  />
-                  <TextInput
-                    value={newPw}
-                    onChangeText={setNewPw}
-                    secureTextEntry
-                    placeholder="New password"
-                    placeholderTextColor={theme.placeholder}
-                    style={[styles.input, { backgroundColor: theme.surface2, borderColor: theme.border, color: theme.text }]}
-                  />
-                  <TouchableOpacity
-                    onPress={handleChangePassword}
-                    disabled={cpwLoading}
-                    style={[styles.actionBtn, { backgroundColor: theme.primary, flex: 0, height: 44 }]}
-                  >
-                    {cpwLoading ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Update Password</Text>}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </Modal>
+					<Modal visible={cpwModalOpen} animationType="slide" transparent>
+						<View style={styles.modalOverlay}>
+							{toast.msg ? (
+								<View
+									style={[
+										styles.modalToast,
+										{ backgroundColor: toast.type === 'error' ? theme.danger : theme.text }
+									]}
+								>
+									<Text
+										style={{
+											color: toast.type === 'error' ? '#fff' : theme.surface,
+											fontSize: 12,
+											fontWeight: '600'
+										}}
+									>
+										{toast.msg}
+									</Text>
+								</View>
+							) : null}
+							<View
+								style={[
+									styles.modalSheet,
+									{ backgroundColor: theme.surface, borderColor: theme.border }
+								]}
+							>
+								<View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+									<Text style={[styles.modalTitle, { color: theme.text }]}>Change Password</Text>
+									<TouchableOpacity onPress={() => setCpwModalOpen(false)}>
+										<Ionicons name="close" size={22} color={theme.muted} />
+									</TouchableOpacity>
+								</View>
+								<View style={styles.modalBody}>
+									<TextInput
+										value={oldPw}
+										onChangeText={setOldPw}
+										secureTextEntry
+										placeholder="Current password"
+										placeholderTextColor={theme.placeholder}
+										style={[
+											styles.input,
+											{
+												backgroundColor: theme.surface2,
+												borderColor: theme.border,
+												color: theme.text
+											}
+										]}
+									/>
+									<TextInput
+										value={newPw}
+										onChangeText={setNewPw}
+										secureTextEntry
+										placeholder="New password"
+										placeholderTextColor={theme.placeholder}
+										style={[
+											styles.input,
+											{
+												backgroundColor: theme.surface2,
+												borderColor: theme.border,
+												color: theme.text
+											}
+										]}
+									/>
+									<TouchableOpacity
+										onPress={handleChangePassword}
+										disabled={cpwLoading}
+										style={[
+											styles.actionBtn,
+											{ backgroundColor: theme.primary, flex: 0, height: 44 }
+										]}
+									>
+										{cpwLoading ? (
+											<ActivityIndicator color="#fff" />
+										) : (
+											<Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>
+												Update Password
+											</Text>
+										)}
+									</TouchableOpacity>
+								</View>
+							</View>
+						</View>
+					</Modal>
 
-          <Modal visible={encModalOpen} animationType="slide" transparent>
-            <View style={styles.modalOverlay}>
-              <View style={[styles.modalSheet, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>Encryption Keys</Text>
-                  <TouchableOpacity onPress={() => setEncModalOpen(false)}>
-                    <Ionicons name="close" size={22} color={theme.muted} />
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.modalBody}>
-                  <Text style={{ fontSize: 12, color: theme.muted }}>
-                    Generate a key pair or import an existing encryption key from a .json file.
-                  </Text>
-                  <View style={[styles.statusBox, { backgroundColor: theme.surface2, borderColor: theme.border }]}>
-                    <Text style={{ fontSize: 12, fontFamily: 'monospace', color: theme.text }}>
-                      {encryptionKeys ? encryptionKeys.status : 'No key pair configured'}
-                    </Text>
-                  </View>
-                  <View style={styles.row2}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        generateEncryptionKey();
-                        setEncModalOpen(false);
-                      }}
-                      style={[styles.actionBtn, { backgroundColor: theme.primary }]}
-                    >
-                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Generate Pair</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={importEncryptionJson}
-                      style={[styles.actionBtn, { backgroundColor: theme.surface2, borderColor: theme.border, borderWidth: 1 }]}
-                    >
-                      <Text style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>Import JSON</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.row2}>
-                    <TouchableOpacity
-                      onPress={exportEncryptionJson}
-                      style={[styles.actionBtn, { backgroundColor: theme.surface2, borderColor: theme.border, borderWidth: 1 }]}
-                    >
-                      <Text style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>Export JSON</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={clearEncryptionKeys}
-                      style={[styles.actionBtn, { backgroundColor: theme.dangerBg }]}
-                    >
-                      <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '600' }}>Clear Keys</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            </View>
-          </Modal>
-        </SafeAreaView>
-      )}
-    </SafeAreaProvider>
+					<Modal visible={encModalOpen} animationType="slide" transparent>
+						<View style={styles.modalOverlay}>
+							<View
+								style={[
+									styles.modalSheet,
+									{ backgroundColor: theme.surface, borderColor: theme.border }
+								]}
+							>
+								<View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+									<Text style={[styles.modalTitle, { color: theme.text }]}>Encryption Keys</Text>
+									<TouchableOpacity onPress={() => setEncModalOpen(false)}>
+										<Ionicons name="close" size={22} color={theme.muted} />
+									</TouchableOpacity>
+								</View>
+								<View style={styles.modalBody}>
+									<Text style={{ fontSize: 12, color: theme.muted }}>
+										Generate a key pair or import an existing encryption key from a .json file.
+									</Text>
+									<View
+										style={[
+											styles.statusBox,
+											{ backgroundColor: theme.surface2, borderColor: theme.border }
+										]}
+									>
+										<Text style={{ fontSize: 12, fontFamily: 'monospace', color: theme.text }}>
+											{encryptionKeys ? encryptionKeys.status : 'No key pair configured'}
+										</Text>
+									</View>
+									<View style={styles.row2}>
+										<TouchableOpacity
+											onPress={() => {
+												generateEncryptionKey();
+												setEncModalOpen(false);
+											}}
+											style={[styles.actionBtn, { backgroundColor: theme.primary }]}
+										>
+											<Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>
+												Generate Pair
+											</Text>
+										</TouchableOpacity>
+										<TouchableOpacity
+											onPress={importEncryptionJson}
+											style={[
+												styles.actionBtn,
+												{
+													backgroundColor: theme.surface2,
+													borderColor: theme.border,
+													borderWidth: 1
+												}
+											]}
+										>
+											<Text style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>
+												Import JSON
+											</Text>
+										</TouchableOpacity>
+									</View>
+									<View style={styles.row2}>
+										<TouchableOpacity
+											onPress={exportEncryptionJson}
+											style={[
+												styles.actionBtn,
+												{
+													backgroundColor: theme.surface2,
+													borderColor: theme.border,
+													borderWidth: 1
+												}
+											]}
+										>
+											<Text style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>
+												Export JSON
+											</Text>
+										</TouchableOpacity>
+										<TouchableOpacity
+											onPress={clearEncryptionKeys}
+											style={[styles.actionBtn, { backgroundColor: theme.dangerBg }]}
+										>
+											<Text style={{ color: theme.danger, fontSize: 12, fontWeight: '600' }}>
+												Clear Keys
+											</Text>
+										</TouchableOpacity>
+									</View>
+								</View>
+							</View>
+						</View>
+					</Modal>
+				</SafeAreaView>
+			)}
+		</SafeAreaProvider>
   );
 }
 
@@ -484,7 +627,8 @@ const styles = StyleSheet.create({
   bottomNav: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8, borderTopWidth: 1 },
   navItem: { alignItems: 'center', gap: 2 },
   navPill: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14 },
-  toast: { position: 'absolute', top: 68, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, elevation: 6 },
+  toast: { position: 'absolute', top: 68, left: 20, right: 20, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, elevation: 12, zIndex: 999 },
+  modalToast: { position: 'absolute', top: 56, left: 20, right: 20, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, elevation: 12, zIndex: 999 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(13,21,40,0.55)', justifyContent: 'flex-end' },
   modalSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 },

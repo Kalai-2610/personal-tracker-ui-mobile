@@ -21,17 +21,6 @@ export default function LoginScreen({ theme, initialApiUrl, onToggleTheme, onSig
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const userId = data?.userId || null;
-  const userObj = data?.user
-    ? { ...data.user, userId }
-    : {
-      userId,
-      name: trimmed === 'Administrator' ? 'Administrator' : trimmed.split('@')[0],
-      email: trimmed,
-      isSystem: trimmed === 'Administrator',
-    };
-  onSignIn(userObj);
-
   useEffect(() => {
     hasSavedApiBaseUrl().then((exists) => {
       setNeedsApiUrl(!exists);

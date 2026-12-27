@@ -852,38 +852,41 @@ export default function TransactionsScreen({ theme, onToast, toast, onModalChang
 								})}
 							</View>
 
-							{formType && availableCategories.length > 0 && (
-								<>
-									<Text style={[styles.fieldLabel, { color: theme.muted }]}>Category</Text>
-									<View style={styles.wrapRow}>
-										{availableCategories.map((c) => (
-											<TouchableOpacity
-												key={getLookupId(c)}
-												onPress={() => {
-													setFormCategory(c.name);
-													setFormSubCategory('');
-												}}
-												style={[
-													styles.chip,
-													{
-														backgroundColor: formCategory === c.name ? theme.primaryTint : theme.surface2,
-														borderColor: formCategory === c.name ? theme.primary : theme.border
-													}
-												]}
-											>
-												<Text
-													style={{
-														fontSize: 11,
-														fontWeight: '600',
-														color: formCategory === c.name ? theme.primary : theme.text
-													}}
-												>+                          {c.name}
-												</Text>
-											</TouchableOpacity>
-										))}
-									</View>
-								</>
-							)}
+							{typeFilter && filterCategories.length > 0 ? (
+	<>
+		<Text style={[styles.fieldLabel, { color: theme.muted }]}>Category</Text>
+		<View style={styles.wrapRow}>
+			{filterCategories.map((c) => {
+				const cid = getLookupId(c);
+				const active =
+					mode === 'summary' ? categoryFilter[0] === cid : categoryFilter.includes(cid);
+				return (
+					<TouchableOpacity
+						key={cid}
+						onPress={() => toggleFilterId(setCategoryFilter, cid)}
+						style={[
+							styles.chip,
+							{
+								backgroundColor: active ? theme.primaryTint : theme.surface2,
+								borderColor: active ? theme.primary : theme.border
+							}
+						]}
+					>
+						<Text
+							style={{
+								fontSize: 11,
+								fontWeight: '600',
+								color: active ? theme.primary : theme.text
+							}}
+						>
+							{c.name}
+						</Text>
+					</TouchableOpacity>
+				);
+			})}
+		</View>
+	</>
+) : null}
 
 							<Text style={[styles.fieldLabel, { color: theme.muted }]}>Payment Mode</Text>
 							<View style={styles.wrapRow}>
@@ -1110,7 +1113,7 @@ export default function TransactionsScreen({ theme, onToast, toast, onModalChang
 								))}
 							</View>
 
-							{formType && formCategory && availableSubCategories.length > 0 && (
+							{formType && formCategory && availableSubCategories.length > 0 ? (
 								<>
 									<Text style={[styles.fieldLabel, { color: theme.muted }]}>Sub-category</Text>
 									<View style={styles.wrapRow}>
@@ -1143,7 +1146,7 @@ export default function TransactionsScreen({ theme, onToast, toast, onModalChang
 										))}
 									</View>
 								</>
-							)}
+							) : null}
 
 							<Text style={[styles.fieldLabel, { color: theme.muted }]}>Payment Mode</Text>
 							<View style={styles.wrapRow}>

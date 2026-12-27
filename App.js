@@ -105,7 +105,7 @@ export default function App() {
 			const keyObj = {
 				createdAt: new Date().toISOString(),
 				storedAt: Date.now(),
-				userId: user?.Id,
+				userId: user?.id,
 				source: 'generated',
 				status: 'RSA-OAEP 2048-bit active',
 				publicKey,
@@ -137,7 +137,7 @@ export default function App() {
 			const imported = {
 				createdAt: keyData.createdAt || new Date().toISOString(),
 				source: 'imported',
-				userId: user?.Id,
+				userId: user?.id,
 				fileName: asset.name || 'encryption-keys.json',
 				status: `Imported from ${asset.name || 'JSON'}`,
 				publicKey: keyData.publicKey || keyData.public_key || keyData.pub || null,
@@ -262,7 +262,7 @@ export default function App() {
 							if (raw) {
 								const stored = JSON.parse(raw);
 								const isDifferentUser =
-									u?.userId && String(stored?.userId || '') !== String(u.userId);
+									u?.id && String(stored?.userId) !== String(u.id);
 								if (isDifferentUser) {
 									await AsyncStorage.removeItem('personalTrackerEncryptionKeys');
 									setEncryptionKeys(null);

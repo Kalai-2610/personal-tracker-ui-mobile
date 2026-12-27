@@ -21,7 +21,7 @@ const LOOKUP_TYPES = [
 	{ id: 'payment_mode', label: 'Payment Modes' }
 ];
 
-export default function LookupsScreen({ theme, onToast, toast }) {
+export default function LookupsScreen({ theme, onToast, toast, onModalChange }) {
 	const [activeType, setActiveType] = useState('account');
 	const [parentFilterId, setParentFilterId] = useState(null);
 	const [search, setSearch] = useState('');
@@ -52,6 +52,11 @@ export default function LookupsScreen({ theme, onToast, toast }) {
 	useEffect(() => {
 		loadLookups();
 	}, [loadLookups]);
+
+	useEffect(() => {
+		onModalChange?.(formVisible);
+		return () => onModalChange?.(false);
+	}, [formVisible, onModalChange]);
 
 	const parentFilter = useMemo(
 		() => (parentFilterId ? lookups.find((l) => (l._id || l.id) === parentFilterId) : null),
@@ -99,9 +104,9 @@ export default function LookupsScreen({ theme, onToast, toast }) {
 
 	const submitForm = async () => {
 		if (!formName.trim()) {
-      onToast('Name is required.', 'error');
-      return;
-    }
+			onToast('Name is required.', 'error');
+			return;
+		}
 		setSaving(true);
 		try {
 			const payload = {

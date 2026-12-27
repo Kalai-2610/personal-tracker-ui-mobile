@@ -15,7 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import { listPasswords, createPassword, updatePassword, deletePassword } from '../services/api';
 import { encryptWithPublicKey, decryptWithPrivateKey } from '../services/encryption';
 
-export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, onOpenEncryptionModal, onToast, toast }) {
+export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, onOpenEncryptionModal, onToast, toast, onModalChange }) {
 	const [search, setSearch] = useState('');
 	const [typeFilter, setTypeFilter] = useState('all');
 	const [passwords, setPasswords] = useState([]);
@@ -35,9 +35,14 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 	const [decrypted, setDecrypted] = useState({});
 
 	useEffect(() => {
-	setDecrypted({});
-	setRevealed({});
+		setDecrypted({});
+		setRevealed({});
 	}, [encryptionKeys?.privateKey]);
+
+	useEffect(() => {
+		onModalChange?.(formVisible);
+		return () => onModalChange?.(false);
+	}, [formVisible, onModalChange]);
 
 	const loadPasswords = useCallback(async () => {
 		setLoading(true);
@@ -78,11 +83,11 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 		let plainPassword = decrypted[itemId] || '';
 		if (!plainPassword && item.password) {
 			try {
-			plainPassword = decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
-			setDecrypted((prev) => ({ ...prev, [itemId]: plainPassword }));
+				plainPassword = decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
+				setDecrypted((prev) => ({ ...prev, [itemId]: plainPassword }));
 			} catch (err) {
-			onToast(err?.message || 'Unable to decrypt password with current key.', 'error');
-			return;
+				onToast(err?.message || 'Unable to decrypt password with current key.', 'error');
+				return;
 			}
 		}
 		setEditingPw(item);
@@ -108,11 +113,11 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 		try {
 			const encryptedPassword = encryptWithPublicKey(formPassword, encryptionKeys.publicKey);
 			const payload = {
-			type: formType,
-			name: formName.trim(),
-			website: formWebsite.trim(),
-			id: formLoginId.trim(),
-			password: encryptedPassword,
+				type: formType,
+				name: formName.trim(),
+				website: formWebsite.trim(),
+				id: formLoginId.trim(),
+				password: encryptedPassword,
 			};
 			if (editingPw) {
 				const editId = editingPw._id || editingPw.id;
@@ -146,7 +151,7 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 		const itemId = item._id || item.id;
 		try {
 			const plain =
-			decrypted[itemId] || decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
+				decrypted[itemId] || decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
 			setDecrypted((prev) => ({ ...prev, [itemId]: plain }));
 			await Clipboard.setStringAsync(String(plain || ''));
 			onToast('Password copied to clipboard');
@@ -173,8 +178,8 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 		}
 		try {
 			if (!decrypted[itemId]) {
-			const plain = decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
-			setDecrypted((prev) => ({ ...prev, [itemId]: plain }));
+				const plain = decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
+				setDecrypted((prev) => ({ ...prev, [itemId]: plain }));
 			}
 			setRevealed((r) => ({ ...r, [itemId]: true }));
 		} catch (err) {

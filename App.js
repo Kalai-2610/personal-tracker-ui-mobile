@@ -1,13 +1,13 @@
 import React, { useEffect, useState, useRef } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  Modal,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
+	View,
+	Text,
+	TextInput,
+	TouchableOpacity,
+	Modal,
+	StyleSheet,
+	Alert,
+	ActivityIndicator,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -20,10 +20,10 @@ import * as Sharing from 'expo-sharing';
 import { THEMES } from './src/theme/colors';
 import { generateEncryptionKeyPair } from './src/services/encryption';
 import {
-  initApiConfig,
-  getApiBaseUrl,
-  signOut,
-  changePassword,
+	initApiConfig,
+	getApiBaseUrl,
+	signOut,
+	changePassword,
 } from './src/services/api';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
@@ -33,214 +33,222 @@ import LookupsScreen from './src/screens/LookupsScreen';
 import UsersScreen from './src/screens/UsersScreen';
 
 export default function App() {
-  const [ready, setReady] = useState(false);
-  const [themeMode, setThemeMode] = useState('light');
-  const [apiUrl, setApiUrl] = useState('http://localhost:3000');
-  const [user, setUser] = useState(null);
-  const [activeTab, setActiveTab] = useState('home');
-  const [sessionSeconds, setSessionSeconds] = useState(1800);
-  const [encryptionKeys, setEncryptionKeys] = useState(null);
+	const [ready, setReady] = useState(false);
+	const [themeMode, setThemeMode] = useState('light');
+	const [apiUrl, setApiUrl] = useState('http://localhost:3000');
+	const [user, setUser] = useState(null);
+	const [activeTab, setActiveTab] = useState('home');
+	const [sessionSeconds, setSessionSeconds] = useState(1800);
+	const [encryptionKeys, setEncryptionKeys] = useState(null);
 
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [encModalOpen, setEncModalOpen] = useState(false);
-  const [cpwModalOpen, setCpwModalOpen] = useState(false);
-  const [oldPw, setOldPw] = useState('');
-  const [newPw, setNewPw] = useState('');
-  const [cpwLoading, setCpwLoading] = useState(false);
-  const [toast, setToast] = useState({ msg: '', type: 'default' });
+	const [profileOpen, setProfileOpen] = useState(false);
+	const [encModalOpen, setEncModalOpen] = useState(false);
+	const [cpwModalOpen, setCpwModalOpen] = useState(false);
+	const [oldPw, setOldPw] = useState('');
+	const [newPw, setNewPw] = useState('');
+	const [cpwLoading, setCpwLoading] = useState(false);
+	const [toast, setToast] = useState({ msg: '', type: 'default' });
+	const [screenModalOpen, setScreenModalOpen] = useState(false);
+	const anyModalOpen = screenModalOpen || profileOpen || cpwModalOpen || encModalOpen;
 
-  const toastTimerRef = useRef(null);
+	const toastTimerRef = useRef(null);
 
-  const theme = THEMES[themeMode];
+	const theme = THEMES[themeMode];
 
-  const showToast = (msg, type = 'default') => {
-    if (!msg) return;
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ msg: String(msg), type });
-    toastTimerRef.current = setTimeout(() => {
-      setToast({ msg: '', type: 'default' });
-    }, 3200);
-  };
+	const showToast = (msg, type = 'default') => {
+		if (!msg) return;
+		if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+		setToast({ msg: String(msg), type });
+		toastTimerRef.current = setTimeout(() => {
+			setToast({ msg: '', type: 'default' });
+		}, 3200);
+	};
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const cfg = await initApiConfig();
-        setApiUrl(cfg.baseUrl || getApiBaseUrl());
-        const savedTheme = await AsyncStorage.getItem('personalTrackerTheme');
-        if (savedTheme === 'dark' || savedTheme === 'light') setThemeMode(savedTheme);
-        const savedKeys = await AsyncStorage.getItem('personalTrackerEncryptionKeys');
-        if (savedKeys) setEncryptionKeys(JSON.parse(savedKeys));
-      } catch (_) {}
-      setReady(true);
-    })();
-  }, []);
+	useEffect(() => {
+		setScreenModalOpen(false);
+	}, [activeTab]);
 
-  useEffect(() => {
-    if (!user) return undefined;
-    const timer = setInterval(() => {
-      setSessionSeconds((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [user]);
+	useEffect(() => {
+		(async () => {
+			try {
+				const cfg = await initApiConfig();
+				setApiUrl(cfg.baseUrl || getApiBaseUrl());
+				const savedTheme = await AsyncStorage.getItem('personalTrackerTheme');
+				if (savedTheme === 'dark' || savedTheme === 'light') setThemeMode(savedTheme);
+				const savedKeys = await AsyncStorage.getItem('personalTrackerEncryptionKeys');
+				if (savedKeys) setEncryptionKeys(JSON.parse(savedKeys));
+			} catch (_) { }
+			setReady(true);
+		})();
+	}, []);
 
-  const toggleTheme = async () => {
-    const next = themeMode === 'light' ? 'dark' : 'light';
-    setThemeMode(next);
-    try {
-      await AsyncStorage.setItem('personalTrackerTheme', next);
-    } catch (_) {}
-  };
+	useEffect(() => {
+		if (!user) return undefined;
+		const timer = setInterval(() => {
+			setSessionSeconds((s) => (s > 0 ? s - 1 : 0));
+		}, 1000);
+		return () => clearInterval(timer);
+	}, [user]);
 
-  const generateEncryptionKey = async () => {
-	try {
-		showToast('Generating 2048-bit RSA key pair...');
-		const { publicKey, privateKey } = await generateEncryptionKeyPair();
-		const keyObj = {
-		createdAt: new Date().toISOString(),
-		storedAt: Date.now(),
-		source: 'generated',
-		status: 'RSA-OAEP 2048-bit active',
-		publicKey,
-		privateKey,
-		};
-		setEncryptionKeys(keyObj);
-		await AsyncStorage.setItem('personalTrackerEncryptionKeys', JSON.stringify(keyObj));
-		showToast('Encryption key pair generated');
-	} catch (err) {
-		showToast(err?.message || 'Failed to generate encryption keys.', 'error');
+	const toggleTheme = async () => {
+		const next = themeMode === 'light' ? 'dark' : 'light';
+		setThemeMode(next);
+		try {
+			await AsyncStorage.setItem('personalTrackerTheme', next);
+		} catch (_) { }
+	};
+
+	const generateEncryptionKey = async () => {
+		try {
+			showToast('Generating 2048-bit RSA key pair...');
+			const { publicKey, privateKey } = await generateEncryptionKeyPair();
+			const keyObj = {
+				createdAt: new Date().toISOString(),
+				storedAt: Date.now(),
+				userId: user?.Id,
+				source: 'generated',
+				status: 'RSA-OAEP 2048-bit active',
+				publicKey,
+				privateKey,
+			};
+			setEncryptionKeys(keyObj);
+			await AsyncStorage.setItem('personalTrackerEncryptionKeys', JSON.stringify(keyObj));
+			showToast('Encryption key pair generated');
+		} catch (err) {
+			showToast(err?.message || 'Failed to generate encryption keys.', 'error');
+		}
+	};
+
+	const importEncryptionJson = async () => {
+		try {
+			const res = await DocumentPicker.getDocumentAsync({
+				type: 'application/json',
+				copyToCacheDirectory: true,
+			});
+			if (res.canceled || !res.assets?.length) return;
+			const asset = res.assets[0];
+			const raw = await FileSystem.readAsStringAsync(asset.uri);
+			const parsed = JSON.parse(raw);
+			if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+				Alert.alert('Invalid JSON', 'JSON file must contain an encryption key object.');
+				return;
+			}
+			const keyData = parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : parsed;
+			const imported = {
+				createdAt: keyData.createdAt || new Date().toISOString(),
+				source: 'imported',
+				userId: user?.Id,
+				fileName: asset.name || 'encryption-keys.json',
+				status: `Imported from ${asset.name || 'JSON'}`,
+				publicKey: keyData.publicKey || keyData.public_key || keyData.pub || null,
+				privateKey: keyData.privateKey || keyData.private_key || keyData.priv || null,
+				raw: keyData,
+			};
+			setEncryptionKeys(imported);
+			await AsyncStorage.setItem('personalTrackerEncryptionKeys', JSON.stringify(imported));
+			setEncModalOpen(false);
+			showToast('Encryption keys imported from JSON');
+		} catch (err) {
+			showToast(err?.message || 'Failed to generate encryption keys.', 'error');
+		}
+	};
+
+	const exportEncryptionJson = async () => {
+		if (!encryptionKeys) {
+			showToast('No encryption keys to export');
+			return;
+		}
+		try {
+			const path = `${FileSystem.documentDirectory}personal-tracker-encryption-keys.json`;
+			await FileSystem.writeAsStringAsync(path, JSON.stringify(encryptionKeys, null, 2));
+			if (await Sharing.isAvailableAsync()) {
+				await Sharing.shareAsync(path);
+			} else {
+				showToast('Saved to app documents');
+			}
+		} catch (err) {
+			Alert.alert('Export Failed', err?.message || 'Unable to export JSON.');
+		}
+	};
+
+	const clearEncryptionKeys = async () => {
+		setEncryptionKeys(null);
+		try {
+			await AsyncStorage.removeItem('personalTrackerEncryptionKeys');
+		} catch (_) { }
+		setEncModalOpen(false);
+		showToast('Encryption keys cleared');
+	};
+
+	const handleChangePassword = async () => {
+		if (!oldPw || !newPw) {
+			showToast('Enter both current and new password.', 'error');
+			return;
+		}
+		setCpwLoading(true);
+		try {
+			await changePassword({ old_password: oldPw, new_password: newPw });
+			setCpwModalOpen(false);
+			setOldPw('');
+			setNewPw('');
+			showToast('Password updated');
+		} catch (err) {
+			showToast(err?.message || 'Failed to update password.', 'error');
+		} finally {
+			setCpwLoading(false);
+		}
+	};
+
+	const handleSignOut = async () => {
+		setProfileOpen(false);
+		try {
+			await signOut();
+		} catch (_) { }
+		setUser(null);
+	};
+
+	if (!ready) {
+		return (
+			<SafeAreaProvider>
+				<View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.bg }}>
+					<ActivityIndicator color={theme.primary} />
+				</View>
+			</SafeAreaProvider>
+		);
 	}
-  };
 
-  const importEncryptionJson = async () => {
-    try {
-      const res = await DocumentPicker.getDocumentAsync({
-        type: 'application/json',
-        copyToCacheDirectory: true,
-      });
-      if (res.canceled || !res.assets?.length) return;
-      const asset = res.assets[0];
-      const raw = await FileSystem.readAsStringAsync(asset.uri);
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        Alert.alert('Invalid JSON', 'JSON file must contain an encryption key object.');
-        return;
-      }
-      const keyData = parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : parsed;
-      const imported = {
-        createdAt: keyData.createdAt || new Date().toISOString(),
-        source: 'imported',
-        fileName: asset.name || 'encryption-keys.json',
-        status: `Imported from ${asset.name || 'JSON'}`,
-        publicKey: keyData.publicKey || keyData.public_key || keyData.pub || null,
-        privateKey: keyData.privateKey || keyData.private_key || keyData.priv || null,
-        raw: keyData,
-      };
-      setEncryptionKeys(imported);
-      await AsyncStorage.setItem('personalTrackerEncryptionKeys', JSON.stringify(imported));
-      setEncModalOpen(false);
-      showToast('Encryption keys imported from JSON');
-    } catch (err) {
-      showToast(err?.message || 'Failed to generate encryption keys.', 'error');
-    }
-  };
+	const tabs = user?.isSystem
+		? [
+			{ id: 'users', label: 'Users', icon: 'people-outline' }
+		]
+		: [
+			{ id: 'home', label: 'Home', icon: 'home-outline' },
+			{ id: 'transactions', label: 'Transactions', icon: 'swap-horizontal-outline' },
+			{ id: 'passwords', label: 'Passwords', icon: 'key-outline' },
+			{ id: 'lookups', label: 'Lookups', icon: 'layers-outline' },
+		];
 
-  const exportEncryptionJson = async () => {
-    if (!encryptionKeys) {
-      showToast('No encryption keys to export');
-      return;
-    }
-    try {
-      const path = `${FileSystem.documentDirectory}personal-tracker-encryption-keys.json`;
-      await FileSystem.writeAsStringAsync(path, JSON.stringify(encryptionKeys, null, 2));
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(path);
-      } else {
-        showToast('Saved to app documents');
-      }
-    } catch (err) {
-      Alert.alert('Export Failed', err?.message || 'Unable to export JSON.');
-    }
-  };
+	const titles = {
+		home: 'Accounts Summary',
+		transactions: 'Transactions',
+		passwords: 'Passwords Vault',
+		lookups: 'Lookups',
+		users: 'User Management',
+	};
 
-  const clearEncryptionKeys = async () => {
-    setEncryptionKeys(null);
-    try {
-      await AsyncStorage.removeItem('personalTrackerEncryptionKeys');
-    } catch (_) {}
-    setEncModalOpen(false);
-    showToast('Encryption keys cleared');
-  };
+	const calcRemainingSeconds = (expireOn) => {
+		if (!expireOn) return 1800;
+		const ms = typeof expireOn === 'number'
+			? (expireOn < 1e12 ? expireOn * 1000 : expireOn)
+			: new Date(expireOn).getTime();
+		if (Number.isNaN(ms)) return 1800;
+		return Math.max(0, Math.floor((ms - Date.now()) / 1000));
+	};
 
-  const handleChangePassword = async () => {
-    if (!oldPw || !newPw) {
-      showToast('Enter both current and new password.', 'error');
-      return;
-    }
-    setCpwLoading(true);
-    try {
-      await changePassword({ old_password: oldPw, new_password: newPw });
-      setCpwModalOpen(false);
-      setOldPw('');
-      setNewPw('');
-      showToast('Password updated');
-    } catch (err) {
-      showToast(err?.message || 'Failed to update password.', 'error');
-    } finally {
-      setCpwLoading(false);
-    }
-  };
+	const mm = String(Math.floor(sessionSeconds / 60)).padStart(2, '0');
+	const ss = String(sessionSeconds % 60).padStart(2, '0');
 
-  const handleSignOut = async () => {
-    setProfileOpen(false);
-    try {
-      await signOut();
-    } catch (_) {}
-    setUser(null);
-  };
-
-  if (!ready) {
-    return (
-      <SafeAreaProvider>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.bg }}>
-          <ActivityIndicator color={theme.primary} />
-        </View>
-      </SafeAreaProvider>
-    );
-  }
-
-  const tabs = user?.isSystem
-    ? [
-        { id: 'users', label: 'Users', icon: 'people-outline' }
-      ]
-    : [
-        { id: 'home', label: 'Home', icon: 'home-outline' },
-        { id: 'transactions', label: 'Transactions', icon: 'swap-horizontal-outline' },
-        { id: 'passwords', label: 'Passwords', icon: 'key-outline' },
-        { id: 'lookups', label: 'Lookups', icon: 'layers-outline' },
-      ];
-
-  const titles = {
-    home: 'Accounts Summary',
-    transactions: 'Transactions',
-    passwords: 'Passwords Vault',
-    lookups: 'Lookups',
-    users: 'User Management',
-  };
-
-   const calcRemainingSeconds = (expireOn) => {
-   if (!expireOn) return 1800;
-   const ms = typeof expireOn === 'number'
-     ? (expireOn < 1e12 ? expireOn * 1000 : expireOn)
-     : new Date(expireOn).getTime();
-   if (Number.isNaN(ms)) return 1800;
-   return Math.max(0, Math.floor((ms - Date.now()) / 1000));
- };
-
-  const mm = String(Math.floor(sessionSeconds / 60)).padStart(2, '0');
-  const ss = String(sessionSeconds % 60).padStart(2, '0');
-
-  return (
+	return (
 		<SafeAreaProvider>
 			<StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
 			{!user ? (
@@ -248,7 +256,23 @@ export default function App() {
 					theme={theme}
 					initialApiUrl={apiUrl}
 					onToggleTheme={toggleTheme}
-					onSignIn={(u) => {
+					onSignIn={async (u) => {
+						try {
+							const raw = await AsyncStorage.getItem('personalTrackerEncryptionKeys');
+							if (raw) {
+								const stored = JSON.parse(raw);
+								const isDifferentUser =
+									u?.userId && String(stored?.userId || '') !== String(u.userId);
+								if (isDifferentUser) {
+									await AsyncStorage.removeItem('personalTrackerEncryptionKeys');
+									setEncryptionKeys(null);
+								} else {
+									setEncryptionKeys(stored);
+								}
+							} else {
+								setEncryptionKeys(null);
+							}
+						} catch (_) { }
 						setUser(u);
 						setActiveTab(u.isSystem ? 'users' : 'home');
 						setSessionSeconds(calcRemainingSeconds(u.expireOn));
@@ -301,7 +325,7 @@ export default function App() {
 					<View style={{ flex: 1 }}>
 						{activeTab === 'home' && <HomeScreen theme={theme} onNavigate={setActiveTab} />}
 						{activeTab === 'transactions' && (
-							<TransactionsScreen theme={theme} onToast={showToast} toast={toast} />
+							<TransactionsScreen theme={theme} onToast={showToast} toast={toast} onModalChange={setScreenModalOpen} />
 						)}
 						{activeTab === 'passwords' && (
 							<PasswordsScreen
@@ -311,10 +335,11 @@ export default function App() {
 								onOpenEncryptionModal={() => setEncModalOpen(true)}
 								onToast={showToast}
 								toast={toast}
+								onModalChange={setScreenModalOpen}
 							/>
 						)}
-						{activeTab === 'lookups' && <LookupsScreen theme={theme} onToast={showToast} toast={toast} />}
-						{activeTab === 'users' && <UsersScreen theme={theme} onToast={showToast} toast={toast} />}
+						{activeTab === 'lookups' && <LookupsScreen theme={theme} onToast={showToast} toast={toast} onModalChange={setScreenModalOpen} />}
+						{activeTab === 'users' && <UsersScreen theme={theme} onToast={showToast} toast={toast} onModalChange={setScreenModalOpen} />}
 					</View>
 
 					<View style={[styles.bottomNav, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
@@ -347,7 +372,7 @@ export default function App() {
 						})}
 					</View>
 
-					{toast.msg ? (
+					{!anyModalOpen && toast.msg ? (
 						<View
 							style={[
 								styles.toast,
@@ -616,36 +641,36 @@ export default function App() {
 				</SafeAreaView>
 			)}
 		</SafeAreaProvider>
-  );
+	);
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandMark: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 16, fontWeight: '700' },
-  headerSub: { fontSize: 11 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  circleBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  profileBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 5, paddingRight: 10, paddingVertical: 4, borderRadius: 18, borderWidth: 1 },
-  avatar: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  bottomNav: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8, borderTopWidth: 1 },
-  navItem: { alignItems: 'center', gap: 2 },
-  navPill: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14 },
-  toast: { position: 'absolute', top: 68, left: 20, right: 20, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, elevation: 12, zIndex: 999 },
-  modalToast: { position: 'absolute', top: 56, left: 20, right: 20, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, elevation: 12, zIndex: 999 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(13,21,40,0.55)', justifyContent: 'flex-end' },
-  modalSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 },
-  modalTitle: { fontSize: 16, fontWeight: '700' },
-  modalBody: { padding: 16, paddingBottom: 32, gap: 10 },
-  profileCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1 },
-  avatarLg: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  menuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, borderRadius: 12, borderWidth: 1 },
-  signOutBtn: { padding: 14, borderRadius: 12, alignItems: 'center', marginTop: 4 },
-  statusBox: { padding: 12, borderRadius: 10, borderWidth: 1 },
-  input: { height: 42, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, fontSize: 13 },
-  row2: { flexDirection: 'row', gap: 10 },
-  actionBtn: { flex: 1, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+	safe: { flex: 1 },
+	header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
+	headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+	brandMark: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+	headerTitle: { fontSize: 16, fontWeight: '700' },
+	headerSub: { fontSize: 11 },
+	headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+	circleBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+	profileBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 5, paddingRight: 10, paddingVertical: 4, borderRadius: 18, borderWidth: 1 },
+	avatar: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+	bottomNav: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8, borderTopWidth: 1 },
+	navItem: { alignItems: 'center', gap: 2 },
+	navPill: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14 },
+	toast: { position: 'absolute', top: 68, left: 20, right: 20, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, elevation: 12, zIndex: 999 },
+	modalToast: { position: 'absolute', top: 56, left: 20, right: 20, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, elevation: 12, zIndex: 999 },
+	modalOverlay: { flex: 1, backgroundColor: 'rgba(13,21,40,0.55)', justifyContent: 'flex-end' },
+	modalSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1 },
+	modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 },
+	modalTitle: { fontSize: 16, fontWeight: '700' },
+	modalBody: { padding: 16, paddingBottom: 32, gap: 10 },
+	profileCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1 },
+	avatarLg: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+	menuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, borderRadius: 12, borderWidth: 1 },
+	signOutBtn: { padding: 14, borderRadius: 12, alignItems: 'center', marginTop: 4 },
+	statusBox: { padding: 12, borderRadius: 10, borderWidth: 1 },
+	input: { height: 42, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, fontSize: 13 },
+	row2: { flexDirection: 'row', gap: 10 },
+	actionBtn: { flex: 1, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

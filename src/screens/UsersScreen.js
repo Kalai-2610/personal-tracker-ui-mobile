@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { listUsers, createUser, updateUser, updateUserStatus } from '../services/api';
 
-export default function UsersScreen({ theme, onToast, toast }) {
+export default function UsersScreen({ theme, onToast, toast, onModalChange }) {
 	const [statusFilter, setStatusFilter] = useState('active');
 	const [search, setSearch] = useState('');
 	const [users, setUsers] = useState([]);
@@ -25,6 +25,11 @@ export default function UsersScreen({ theme, onToast, toast }) {
 	const [formName, setFormName] = useState('');
 	const [formEmail, setFormEmail] = useState('');
 	const [formPassword, setFormPassword] = useState('');
+
+	useEffect(() => {
+		onModalChange?.(formVisible);
+		return () => onModalChange?.(false);
+	}, [formVisible, onModalChange]);
 
 	const loadUsers = useCallback(async () => {
 		setLoading(true);

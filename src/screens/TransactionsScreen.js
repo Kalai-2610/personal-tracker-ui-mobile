@@ -7,10 +7,12 @@ import {
 	ScrollView,
 	Modal,
 	ActivityIndicator,
+	Platform,
 	StyleSheet
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatINR, formatDateShort } from '../utils/formatters';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { formatINR, formatDateShort, toIsoDate, parseIsoDate } from '../utils/formatters';
 import {
 	listTransactions,
 	createTransaction,
@@ -102,6 +104,28 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 	const [formCategory, setFormCategory] = useState('');
 	const [formSubCategory, setFormSubCategory] = useState('');
 	const [formPaymentMode, setFormPaymentMode] = useState('');
+	const [datePicker, setDatePicker] = useState({ visible: false, target: null });
+
+	const openDatePicker = (target) => setDatePicker({ visible: true, target });
+
+	const activePickerDate =
+	datePicker.target === 'start'
+		? parseIsoDate(summaryStartDate)
+		: datePicker.target === 'end'
+		? parseIsoDate(summaryEndDate)
+		: parseIsoDate(formDate);
+
+	const handleDateChange = (event, selectedDate) => {
+	const { target } = datePicker;
+	if (Platform.OS === 'android') {
+		setDatePicker({ visible: false, target: null });
+	}
+	if (event?.type === 'dismissed' || !selectedDate) return;
+	const iso = toIsoDate(selectedDate);
+	if (target === 'form') setFormDate(iso);
+	if (target === 'start') setSummaryStartDate(iso);
+	if (target === 'end') setSummaryEndDate(iso);
+	};
 
 	const findLookupId = useCallback(
 		(lookupType, name) => {
@@ -205,14 +229,8 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 				});
 				const rows = res?.data || res?.rows || res || [];
 				const normalized = (Array.isArray(rows) ? rows : []).map((r) => {
-					const label =
-						r.label ||
-						[r.year, r.month, r.type, r.account, r.category, r.sub_category, r.payment_mode]
-							.filter(Boolean)
-							.join(' · ') ||
-						'Summary';
 					return {
-						label,
+						label: buildSummaryLabel(r, groupBy),
 						total: Number(r.total_amount ?? r.total ?? r.amount ?? 0),
 						count: Number(r.count ?? r.transaction_count ?? 0)
 					};
@@ -260,18 +278,22 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 	}, [lookups, typeFilter]);
 
 	const availableCategories = useMemo(() => {
+		if (!formType) return []
 		const typeObj = lookups.find((l) => l.type === 'type' && l.name === formType);
 		const typeId = getLookupId(typeObj);
+		if (!typeId) return [];
 		return lookups.filter(
-			(l) => l.type === 'category' && (!typeId || l.parent_id === typeId || l.parentId === typeId)
+			(l) => l.type === 'category' && (l.parent_id === typeId || l.parentId === typeId)
 		);
 	}, [lookups, formType]);
 
 	const availableSubCategories = useMemo(() => {
+		if (!formCategory) return [];
 		const catObj = lookups.find((l) => l.type === 'category' && l.name === formCategory);
 		const catId = getLookupId(catObj);
+		if (!catId) return [];
 		return lookups.filter(
-			(l) => l.type === 'sub_category' && (!catId || l.parent_id === catId || l.parentId === catId)
+			(l) => l.type === 'sub_category' && (l.parent_id === catId || l.parentId === catId)
 		);
 	}, [lookups, formCategory]);
 
@@ -350,6 +372,42 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 
 	const maxSummaryTotal = summaryRows.length ? Math.max(...summaryRows.map((r) => r.total), 1) : 1;
 
+	const renderDatePicker = (targets) =>
+		datePicker.visible && targets.includes(datePicker.target) ? (
+			<DateTimePicker
+			value={activePickerDate}
+			mode="date"
+			display={Platform.OS === 'ios' ? 'inline' : 'default'}
+			onChange={handleDateChange}
+			/>
+		) : null;
+
+	const formatMonthValue = (m) => {
+	const match = MONTHS.find((item) => item.value === Number(m));
+	return match ? match.label : m;
+	};
+
+	const buildSummaryLabel = (r, currentGroupBy) => {
+	const fieldMap = {
+		type_account: [r.type, r.account],
+		category: [r.category],
+		sub_category: [r.sub_category],
+		payment_mode: [r.payment_mode],
+		month_type: [r.month != null ? formatMonthValue(r.month) : null, r.type],
+		month: [r.month != null ? formatMonthValue(r.month) : null],
+		year_type: [r.year, r.type],
+		year: [r.year],
+		type: [r.type],
+		type_payment_mode: [r.type, r.payment_mode],
+	};
+
+	const parts = fieldMap[currentGroupBy] || [];
+	return (
+		parts.filter((v) => v !== undefined && v !== null && v !== '').join(' · ') ||
+		r.label ||
+		'Summary'
+	);
+	};
 	return (
 		<View style={{ flex: 1 }}>
 			<ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -604,11 +662,11 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 								<Text style={{ color: theme.muted, fontSize: 13 }}>No summary data found.</Text>
 							</View>
 						) : (
-							summaryRows.map((row) => {
+							summaryRows.map((row, idx) => {
 								const pct = Math.max(6, Math.round((row.total / maxSummaryTotal) * 100));
 								return (
 									<View
-										key={row.label}
+										key={`${row.label}-${idx}`}
 										style={[
 											styles.summaryCard,
 											{ backgroundColor: theme.surface, borderColor: theme.border }
@@ -768,41 +826,31 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 									<View style={styles.row2}>
 										<View style={{ flex: 1 }}>
 											<Text style={[styles.fieldLabel, { color: theme.muted }]}>
-												Start Date (YYYY-MM-DD)
+												Start Date
 											</Text>
-											<TextInput
-												value={summaryStartDate}
-												onChangeText={setSummaryStartDate}
-												placeholder="2026-01-01"
-												placeholderTextColor={theme.placeholder}
-												style={[
-													styles.input,
-													{
-														backgroundColor: theme.surface2,
-														borderColor: theme.border,
-														color: theme.text
-													}
-												]}
-											/>
+											<TouchableOpacity
+												onPress={() => openDatePicker('start')}
+												style={[styles.dateBtn, { backgroundColor: theme.surface2, borderColor: theme.border }]}
+											>
+												<Text style={{ fontSize: 13, color: summaryStartDate ? theme.text : theme.placeholder }}>
+												{summaryStartDate ? formatDateShort(summaryStartDate) : 'DD-MM-YYYY'}
+												</Text>
+												<Ionicons name="calendar-outline" size={16} color={theme.muted} />
+									    	</TouchableOpacity>
 										</View>
 										<View style={{ flex: 1 }}>
 											<Text style={[styles.fieldLabel, { color: theme.muted }]}>
-												End Date (YYYY-MM-DD)
+												End Date
 											</Text>
-											<TextInput
-												value={summaryEndDate}
-												onChangeText={setSummaryEndDate}
-												placeholder="2026-12-31"
-												placeholderTextColor={theme.placeholder}
-												style={[
-													styles.input,
-													{
-														backgroundColor: theme.surface2,
-														borderColor: theme.border,
-														color: theme.text
-													}
-												]}
-											/>
+											<TouchableOpacity
+												onPress={() => openDatePicker('end')}
+												style={[styles.dateBtn, { backgroundColor: theme.surface2, borderColor: theme.border }]}
+											>
+												<Text style={{ fontSize: 13, color: summaryEndDate ? theme.text : theme.placeholder }}>
+												{summaryEndDate ? formatDateShort(summaryEndDate) : 'DD-MM-YYYY'}
+												</Text>
+												<Ionicons name="calendar-outline" size={16} color={theme.muted} />
+											</TouchableOpacity>
 										</View>
 									</View>
 								</>
@@ -897,37 +945,38 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 								})}
 							</View>
 
-							<Text style={[styles.fieldLabel, { color: theme.muted }]}>Category</Text>
-							<View style={styles.wrapRow}>
-								{filterCategories.map((c) => {
-									const cid = getLookupId(c);
-									const active =
-										mode === 'summary' ? categoryFilter[0] === cid : categoryFilter.includes(cid);
-									return (
-										<TouchableOpacity
-											key={cid}
-											onPress={() => toggleFilterId(setCategoryFilter, cid)}
-											style={[
-												styles.chip,
-												{
-													backgroundColor: active ? theme.primaryTint : theme.surface2,
-													borderColor: active ? theme.primary : theme.border
-												}
-											]}
-										>
-											<Text
-												style={{
-													fontSize: 11,
-													fontWeight: '600',
-													color: active ? theme.primary : theme.text
-												}}
-											>
-												{c.name}
-											</Text>
-										</TouchableOpacity>
-									);
-								})}
-							</View>
+							{formType && availableCategories.length > 0 && (
+                <>
+                  <Text style={[styles.fieldLabel, { color: theme.muted }]}>Category</Text>
+                  <View style={styles.wrapRow}>
+                    {availableCategories.map((c) => (
+                      <TouchableOpacity
+                        key={getLookupId(c)}
+                        onPress={() => {
+                          setFormCategory(c.name);
+                          setFormSubCategory('');
+                        }}
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor: formCategory === c.name ? theme.primaryTint : theme.surface2,
+                            borderColor: formCategory === c.name ? theme.primary : theme.border
+                          }
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '600',
+                            color: formCategory === c.name ? theme.primary : theme.text
+                          }}
+                        >+                          {c.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              )}
 
 							<Text style={[styles.fieldLabel, { color: theme.muted }]}>Payment Mode</Text>
 							<View style={styles.wrapRow}>
@@ -985,6 +1034,7 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 							</View>
 						</ScrollView>
 					</View>
+					{renderDatePicker(['start', 'end'])}
 				</View>
 			</Modal>
 
@@ -1050,19 +1100,16 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 									/>
 								</View>
 								<View style={{ flex: 1 }}>
-									<Text style={[styles.fieldLabel, { color: theme.muted }]}>Date (YYYY-MM-DD)</Text>
-									<TextInput
-										value={formDate}
-										onChangeText={setFormDate}
-										style={[
-											styles.input,
-											{
-												backgroundColor: theme.surface2,
-												borderColor: theme.border,
-												color: theme.text
-											}
-										]}
-									/>
+									<Text style={[styles.fieldLabel, { color: theme.muted }]}>Date</Text>
+									<TouchableOpacity
+										onPress={() => openDatePicker('form')}
+										style={[styles.dateBtn, { backgroundColor: theme.surface2, borderColor: theme.border }]}
+										>
+										<Text style={{ fontSize: 13, color: theme.text }}>
+											{formDate ? formatDateShort(formDate) : 'DD-MM-YYYY'}
+										</Text>
+										<Ionicons name="calendar-outline" size={16} color={theme.muted} />
+									</TouchableOpacity>
 								</View>
 							</View>
 
@@ -1156,7 +1203,7 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 								))}
 							</View>
 
-							{availableSubCategories.length > 0 && (
+							{formType && formCategory && availableSubCategories.length > 0 && (
 								<>
 									<Text style={[styles.fieldLabel, { color: theme.muted }]}>Sub-category</Text>
 									<View style={styles.wrapRow}>
@@ -1237,6 +1284,7 @@ export default function TransactionsScreen({ theme, onToast, toast }) {
 							</TouchableOpacity>
 						</ScrollView>
 					</View>
+					{renderDatePicker(['form'])}
 				</View>
 			</Modal>
 		</View>
@@ -1342,5 +1390,14 @@ const styles = StyleSheet.create({
 	row2: { flexDirection: 'row', gap: 10 },
 	submitBtn: { height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
 	secondaryBtn: { flex: 1, borderWidth: 1 },
-	submitText: { color: '#fff', fontSize: 13, fontWeight: '600' }
+	submitText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+	dateBtn: {
+		height: 42,
+		borderWidth: 1,
+		borderRadius: 9,
+		paddingHorizontal: 12,
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+	},
 });

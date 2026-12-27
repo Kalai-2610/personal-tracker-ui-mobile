@@ -18,6 +18,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { THEMES } from './src/theme/colors';
+import { generateEncryptionKeyPair } from './src/services/encryption';
 import {
   initApiConfig,
   getApiBaseUrl,
@@ -92,18 +93,23 @@ export default function App() {
   };
 
   const generateEncryptionKey = async () => {
-    const keyObj = {
-      createdAt: new Date().toISOString(),
-      source: 'generated',
-      status: 'RSA-OAEP 2048-bit active',
-      publicKey: 'demo-public-key-pem',
-      privateKey: 'demo-private-key-pem',
-    };
-    setEncryptionKeys(keyObj);
-    try {
-      await AsyncStorage.setItem('personalTrackerEncryptionKeys', JSON.stringify(keyObj));
-    } catch (_) {}
-    showToast('Encryption key pair generated');
+	try {
+		showToast('Generating 2048-bit RSA key pair...');
+		const { publicKey, privateKey } = await generateEncryptionKeyPair();
+		const keyObj = {
+		createdAt: new Date().toISOString(),
+		storedAt: Date.now(),
+		source: 'generated',
+		status: 'RSA-OAEP 2048-bit active',
+		publicKey,
+		privateKey,
+		};
+		setEncryptionKeys(keyObj);
+		await AsyncStorage.setItem('personalTrackerEncryptionKeys', JSON.stringify(keyObj));
+		showToast('Encryption key pair generated');
+	} catch (err) {
+		showToast(err?.message || 'Failed to generate encryption keys.', 'error');
+	}
   };
 
   const importEncryptionJson = async () => {
@@ -135,7 +141,7 @@ export default function App() {
       setEncModalOpen(false);
       showToast('Encryption keys imported from JSON');
     } catch (err) {
-      Alert.alert('Import Failed', err?.message || 'Could not parse JSON encryption key file.');
+      showToast(err?.message || 'Failed to generate encryption keys.', 'error');
     }
   };
 

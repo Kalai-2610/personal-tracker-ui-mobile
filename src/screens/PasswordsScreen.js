@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { listPasswords, createPassword, updatePassword, deletePassword } from '../services/api';
+import { encryptWithPublicKey, decryptWithPrivateKey } from '../services/encryption';
 
 export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, onOpenEncryptionModal, onToast, toast }) {
 	const [search, setSearch] = useState('');
@@ -31,6 +32,12 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 	const [formLoginId, setFormLoginId] = useState('');
 	const [formPassword, setFormPassword] = useState('');
 	const [showFormPassword, setShowFormPassword] = useState(false);
+	const [decrypted, setDecrypted] = useState({});
+
+	useEffect(() => {
+	setDecrypted({});
+	setRevealed({});
+	}, [encryptionKeys?.privateKey]);
 
 	const loadPasswords = useCallback(async () => {
 		setLoading(true);
@@ -67,32 +74,50 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 	};
 
 	const openEdit = (item) => {
+		const itemId = item._id || item.id;
+		let plainPassword = decrypted[itemId] || '';
+		if (!plainPassword && item.password) {
+			try {
+			plainPassword = decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
+			setDecrypted((prev) => ({ ...prev, [itemId]: plainPassword }));
+			} catch (err) {
+			onToast(err?.message || 'Unable to decrypt password with current key.', 'error');
+			return;
+			}
+		}
 		setEditingPw(item);
 		setFormType(item.type || 'personal');
 		setFormName(item.name || '');
 		setFormWebsite(item.website || '');
 		setFormLoginId(item.loginId || item.username || item.user_id || (item._id ? item.id : '') || '');
-		setFormPassword(item.password || '');
+		setFormPassword(plainPassword);
 		setShowFormPassword(false);
 		setFormVisible(true);
 	};
 
 	const submitForm = async () => {
 		if (!formName.trim() || !formLoginId.trim() || !formPassword) {
-      onToast('Name, Login ID, and Password are required.', 'error');
-      return;
-    }
+			onToast('Name, Login ID, and Password are required.', 'error');
+			return;
+		}
+		if (!encryptionKeys?.publicKey) {
+			onToast('Public encryption key is missing. Generate or import keys in Profile.', 'error');
+			return;
+		}
 		setSaving(true);
 		try {
+			const encryptedPassword = encryptWithPublicKey(formPassword, encryptionKeys.publicKey);
 			const payload = {
-				type: formType,
-				name: formName.trim(),
-				website: formWebsite.trim(),
-				id: formLoginId.trim(),
-				password: formPassword
+			type: formType,
+			name: formName.trim(),
+			website: formWebsite.trim(),
+			id: formLoginId.trim(),
+			password: encryptedPassword,
 			};
 			if (editingPw) {
-				await updatePassword(editingPw._id || editingPw.id, payload);
+				const editId = editingPw._id || editingPw.id;
+				await updatePassword(editId, payload);
+				setDecrypted((prev) => ({ ...prev, [editId]: formPassword }));
 				onToast('Password updated');
 			} else {
 				await createPassword(payload);
@@ -117,9 +142,17 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 		}
 	};
 
-	const copyPassword = async (pw) => {
-		await Clipboard.setStringAsync(String(pw || ''));
-		onToast('Password copied to clipboard');
+	const copyPassword = async (item) => {
+		const itemId = item._id || item.id;
+		try {
+			const plain =
+			decrypted[itemId] || decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
+			setDecrypted((prev) => ({ ...prev, [itemId]: plain }));
+			await Clipboard.setStringAsync(String(plain || ''));
+			onToast('Password copied to clipboard');
+		} catch (err) {
+			onToast(err?.message || 'Unable to decrypt password with current key.', 'error');
+		}
 	};
 
 	const openWebsite = async (website) => {
@@ -129,6 +162,23 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 			await Linking.openURL(url);
 		} catch (_) {
 			onToast('Unable to open website');
+		}
+	};
+
+	const toggleReveal = (item) => {
+		const itemId = item._id || item.id;
+		if (revealed[itemId]) {
+			setRevealed((r) => ({ ...r, [itemId]: false }));
+			return;
+		}
+		try {
+			if (!decrypted[itemId]) {
+			const plain = decryptWithPrivateKey(item.password, encryptionKeys?.privateKey);
+			setDecrypted((prev) => ({ ...prev, [itemId]: plain }));
+			}
+			setRevealed((r) => ({ ...r, [itemId]: true }));
+		} catch (err) {
+			onToast(err?.message || 'Unable to decrypt password with current key.', 'error');
 		}
 	};
 
@@ -252,7 +302,7 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 
 									<View style={styles.actions}>
 										<TouchableOpacity
-											onPress={() => setRevealed((r) => ({ ...r, [itemId]: !r[itemId] }))}
+											onPress={() => toggleReveal(item)}
 											style={styles.iconAction}
 										>
 											<Ionicons
@@ -262,7 +312,7 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 											/>
 										</TouchableOpacity>
 										<TouchableOpacity
-											onPress={() => copyPassword(item.password)}
+											onPress={() => copyPassword(item)}
 											style={styles.iconAction}
 										>
 											<Ionicons name="copy-outline" size={17} color={theme.primary} />
@@ -287,7 +337,7 @@ export default function PasswordsScreen({ theme, encryptionKeys, onGenerateKey, 
 										]}
 									>
 										<Text style={[styles.secretText, { color: theme.text }]} selectable>
-											{item.password}
+											{decrypted[itemId] || ''}
 										</Text>
 									</View>
 								)}
